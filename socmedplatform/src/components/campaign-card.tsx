@@ -12,7 +12,7 @@ export function budgetLabel(c: Pick<Campaign, "budgetMinFils" | "budgetMaxFils">
 
 export function CampaignCard({ c }: { c: Campaign & { brand: Profile } }) {
   return (
-    <Link href={`/campaigns/${c.slug}`} className="card flex flex-col p-5 no-underline hover:border-ink">
+    <Link href={`/campaigns/${c.slug}`} className="card flex min-w-0 flex-col p-5 no-underline hover:border-ink">
       <div className="text-xs text-muted">{c.brand.displayName}{c.isDemo && <span className="badge-warn ms-2">Demo</span>}</div>
       <div className="h3 mt-1">{c.name}</div>
       <div className="mt-1 text-sm text-muted">{c.objective}{c.targetEmirates.length ? ` · ${c.targetEmirates.slice(0, 2).join(", ")}` : " · All UAE"}</div>

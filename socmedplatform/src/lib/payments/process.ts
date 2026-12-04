@@ -18,6 +18,24 @@ export async function applyWebhook(provider: string, outcome: WebhookOutcome, pa
   }
   if (outcome.kind === "ignored") return { ignored: true };
 
+  if (outcome.kind === "subscription") {
+    const existing = await db.subscription.findFirst({ where: { providerRef: outcome.subscriptionId } });
+    const plan = outcome.planCode ? await db.plan.findUnique({ where: { code: outcome.planCode } }) : null;
+    const userId = outcome.userId ?? existing?.userId ?? null;
+    if (!userId) return { unknown: true };
+    if (outcome.customerId) await db.user.update({ where: { id: userId }, data: { stripeCustomerId: outcome.customerId } });
+    const periodEnd = outcome.periodEnd ? new Date(outcome.periodEnd * 1000) : undefined;
+    if (existing) await db.subscription.update({ where: { id: existing.id }, data: { status: outcome.status, ...(periodEnd ? { currentPeriodEnd: periodEnd } : {}) } });
+    else if (plan) {
+      await db.subscription.updateMany({ where: { userId, status: "ACTIVE" }, data: { status: "CANCELLED" } });
+      await db.subscription.create({ data: { userId, planId: plan.id, status: outcome.status, provider, providerRef: outcome.subscriptionId, currentPeriodEnd: periodEnd } });
+      await db.notification.create({ data: { userId, type: "payments", title: `${plan.name} plan is active`, link: "/app/billing" } });
+    }
+    if (outcome.status === "PAST_DUE") await db.notification.create({ data: { userId, type: "payments", title: "Your plan payment failed", body: "Update your payment method to keep your plan.", link: "/app/billing" } });
+    await audit(null, "subscription.event", { type: "User", id: userId }, { status: outcome.status });
+    return { ok: true };
+  }
+
   const payment = outcome.paymentId
     ? await db.payment.findUnique({ where: { id: outcome.paymentId }, include: { deal: true } })
     : await db.payment.findUnique({ where: { providerRef: outcome.providerRef }, include: { deal: true } });

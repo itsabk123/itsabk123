@@ -94,7 +94,7 @@ export default async function ManageCampaign({ params, searchParams }: { params:
           <div className="mb-3 flex items-end justify-between"><h2 className="h3">Recommended for this brief</h2><span className="text-xs text-muted">Scores weigh audience, industry, geography, quality, budget, content and availability</span></div>
           <form action={inviteToCampaign} className="space-y-3">
             <input type="hidden" name="campaignId" value={c.id} />
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {matches.map(({ result, profile }) => (
                 <label key={profile.id} className="card flex cursor-pointer gap-3 p-4 has-[:checked]:border-ink">
                   <input type="checkbox" name="profileIds" value={profile.id} className="mt-1" />
@@ -121,7 +121,7 @@ export default async function ManageCampaign({ params, searchParams }: { params:
         <Empty title="No strong matches yet" body="Supply in this niche may be thin. Our team can source creators for you." action={<Link href="/contact?topic=matchmaking" className="btn-secondary">Request assisted matchmaking</Link>} />
       )}
 
-      <section className="grid gap-6 md:grid-cols-2">
+      <section className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <div className="card-pad text-sm">
           <h2 className="h3 mb-2">Brief</h2>
           <dl className="space-y-1">

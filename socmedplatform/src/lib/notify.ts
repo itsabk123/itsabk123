@@ -1,4 +1,7 @@
 import { db } from "./db";
+import { deliver, mailTransport } from "./mailer";
+import { sendPush } from "./push";
+import { sendWhatsApp, whatsappEnabled } from "./whatsapp";
 
 export type NotificationGroup = "deals" | "messages" | "bookings" | "payments" | "opportunities" | "account" | "marketing";
 
@@ -25,6 +28,12 @@ export async function notifyUser(
       await queueEmail(user.email, n.title, `${n.body ?? n.title}${link}\n\nManage notifications: ${process.env.APP_URL ?? ""}/app/settings`);
     }
   }
+  // Web push for users who enabled it on a device; WhatsApp only for explicit opt-in and only for high-signal groups.
+  if (inApp) await sendPush(userId, n).catch(() => {});
+  if (whatsappEnabled() && (group === "deals" || group === "payments" || group === "bookings")) {
+    const u = await db.user.findUnique({ where: { id: userId }, select: { whatsappOptIn: true, phone: true } });
+    if (u?.whatsappOptIn && u.phone) await sendWhatsApp(u.phone, `${n.title}${n.body ? ` — ${n.body}` : ""}`).catch(() => {});
+  }
 }
 
 /** Notifies every user allowed to act for a profile (owner + org managers). */
@@ -45,23 +54,12 @@ export async function notifyProfile(profileId: string, group: NotificationGroup,
 }
 
 /**
- * Every email is written to the outbox. If RESEND_API_KEY is configured it is delivered immediately;
- * otherwise it stays as LOGGED so operators can see exactly what would have been sent.
+ * Every email is written to the outbox first, then delivered by the configured transport (SMTP or Resend).
+ * With no transport configured it stays LOGGED so operators can see exactly what would have been sent.
  */
 export async function queueEmail(to: string, subject: string, body: string) {
-  const row = await db.emailOutbox.create({ data: { to, subject, body, status: process.env.RESEND_API_KEY ? "QUEUED" : "LOGGED" } });
-  if (!process.env.RESEND_API_KEY) return;
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: process.env.EMAIL_FROM, to, subject, text: body }),
-    });
-    await db.emailOutbox.update({
-      where: { id: row.id },
-      data: res.ok ? { status: "SENT", sentAt: new Date() } : { status: "FAILED", error: `HTTP ${res.status}` },
-    });
-  } catch (e) {
-    await db.emailOutbox.update({ where: { id: row.id }, data: { status: "FAILED", error: String(e).slice(0, 300) } });
-  }
+  const row = await db.emailOutbox.create({ data: { to, subject, body, status: mailTransport() === "none" ? "LOGGED" : "QUEUED" } });
+  if (mailTransport() === "none") return;
+  const r = await deliver(to, subject, body);
+  await db.emailOutbox.update({ where: { id: row.id }, data: r.ok ? { status: "SENT", sentAt: new Date() } : { status: "FAILED", error: r.error } });
 }

@@ -61,7 +61,7 @@ export default async function Home() {
       </section>
 
       <section className="page">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {ROLES.map((r) => (
             <Link key={r.href} href={r.href} className="card flex flex-col p-5 no-underline hover:border-ink">
               <div className="h3">{r.title}</div>
@@ -81,7 +81,7 @@ export default async function Home() {
           <Link href="/discover/podcasts" className="btn-ghost btn-sm">Browse all →</Link>
         </div>
         {creators.length ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {creators.map((p) => <ProfileCard key={p.id} item={{ profile: p, reach: reachOf(p), er: engagementOf(p), rating: null, match: null, featured: false }} showMatch={false} />)}
           </div>
         ) : (
@@ -98,7 +98,7 @@ export default async function Home() {
           <Link href="/campaigns" className="btn-ghost btn-sm">All campaigns →</Link>
         </div>
         {campaigns.length ? (
-          <div className="grid gap-4 md:grid-cols-3">{campaigns.map((c) => <CampaignCard key={c.id} c={c} />)}</div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">{campaigns.map((c) => <CampaignCard key={c.id} c={c} />)}</div>
         ) : (
           <div className="card-pad text-center text-muted">No public campaigns yet. Brands can <Link href="/signup?role=BRAND" className="link">post the first one</Link>.</div>
         )}
@@ -107,7 +107,7 @@ export default async function Home() {
       <section className="page mt-24">
         <div className="eyebrow mb-2">How it works</div>
         <h2 className="h2 mb-8">From first search to repeat partnership</h2>
-        <ol className="grid gap-6 md:grid-cols-5">
+        <ol className="grid grid-cols-1 gap-6 md:grid-cols-5">
           {STEPS.map(([title, body], i) => (
             <li key={title} className="border-t border-ink pt-4">
               <div className="font-serif text-sm text-gold">0{i + 1}</div>

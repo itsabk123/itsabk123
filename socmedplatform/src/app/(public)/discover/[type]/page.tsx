@@ -16,11 +16,14 @@ const COPY: Record<string, { title: string; sub: string; seo: string }> = {
   agencies: { title: "Discover agencies", sub: "Advertising, talent and podcast production agencies.", seo: "Marketing, talent and podcast agencies in the UAE" },
 };
 
-export async function generateMetadata({ params }: { params: Promise<{ type: string }> }): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ type: string }>; searchParams: Promise<SP> }): Promise<Metadata> {
   const { type } = await params;
+  const sp = await searchParams;
   const c = COPY[type];
   if (!c) return {};
-  return { title: c.seo, description: c.sub, alternates: { canonical: `/discover/${type}` } };
+  // Filtered / paginated result sets are useful to people but thin for search engines: keep one canonical, indexable page per type.
+  const filtered = Object.keys(sp).length > 0;
+  return { title: c.seo, description: c.sub, alternates: { canonical: `/discover/${type}` }, robots: filtered ? { index: false, follow: true } : undefined };
 }
 
 export default async function DiscoverPage({ params, searchParams }: { params: Promise<{ type: string }>; searchParams: Promise<SP> }) {
@@ -47,7 +50,7 @@ export default async function DiscoverPage({ params, searchParams }: { params: P
           <Link href="/discover/sponsorships" className="btn-sm btn-ghost">Sponsorships</Link>
         </div>
       </div>
-      <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_1fr]">
         <aside className="lg:sticky lg:top-20 lg:self-start">
           <details className="lg:hidden" open={false}>
             <summary className="btn-secondary mb-3 w-full list-none">Filters</summary>
@@ -72,11 +75,11 @@ export default async function DiscoverPage({ params, searchParams }: { params: P
           {res.featured.length > 0 && (
             <div className="mb-6">
               <div className="mb-2 text-xs uppercase tracking-wide text-muted">Featured · paid placement</div>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{res.featured.map((i) => <ProfileCard key={`f-${i.profile.id}`} item={i} />)}</div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">{res.featured.map((i) => <ProfileCard key={`f-${i.profile.id}`} item={i} />)}</div>
             </div>
           )}
           {res.items.length ? (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{res.items.map((i) => <ProfileCard key={i.profile.id} item={i} />)}</div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">{res.items.map((i) => <ProfileCard key={i.profile.id} item={i} />)}</div>
           ) : (
             <Empty
               title="No matches for these filters"

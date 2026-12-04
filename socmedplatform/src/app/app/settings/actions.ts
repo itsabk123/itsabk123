@@ -11,7 +11,8 @@ export async function updateAccount(fd: FormData) {
   const tz = str(fd, "timezone", 60);
   let validTz = user.timezone;
   try { new Intl.DateTimeFormat("en", { timeZone: tz }); validTz = tz; } catch {}
-  await db.user.update({ where: { id: user.id }, data: { name: str(fd, "name", 120) || user.name, phone: str(fd, "phone", 30) || null, timezone: validTz, locale: str(fd, "locale") === "ar" ? "ar" : "en", marketingOptIn: bool(fd, "marketingOptIn") } });
+  const newPhone = str(fd, "phone", 30) || null;
+  await db.user.update({ where: { id: user.id }, data: { ...(newPhone !== user.phone ? { phoneVerifiedAt: null, whatsappOptIn: false } : {}), name: str(fd, "name", 120) || user.name, phone: newPhone, timezone: validTz, locale: str(fd, "locale") === "ar" ? "ar" : "en", marketingOptIn: bool(fd, "marketingOptIn") } });
   redirect("/app/settings?ok=Saved");
 }
 
@@ -68,4 +69,39 @@ export async function deleteAccount(fd: FormData) {
   await audit(user.id, "account.delete", { type: "User", id: user.id });
   await destroySession();
   redirect("/?ok=Account+deleted");
+}
+
+// ── WhatsApp alerts: phone must be verified with a code sent on WhatsApp; opt-in is explicit and revocable. ──
+import { sendWhatsApp, whatsappEnabled, normalisePhone } from "@/lib/whatsapp";
+import { rateLimit } from "@/lib/rate-limit";
+import { sha256 } from "@/lib/crypto";
+import { randomInt } from "crypto";
+
+export async function sendPhoneCode() {
+  const user = await requireUser();
+  if (!whatsappEnabled()) redirect("/app/settings?err=WhatsApp+alerts+aren%27t+enabled+on+this+platform#whatsapp");
+  const phone = normalisePhone(user.phone);
+  if (!phone) redirect("/app/settings?err=Save+a+valid+phone+number+first+(e.g.+%2B9715XXXXXXXX)#whatsapp");
+  if (!(await rateLimit(`phonecode:${user.id}`, 3, 3600))) redirect("/app/settings?err=Too+many+codes.+Try+again+later#whatsapp");
+  const code = String(randomInt(100000, 999999));
+  await db.authToken.create({ data: { userId: user.id, type: "PHONE_VERIFY", tokenHash: sha256(`${user.id}:${code}`), meta: { phone }, expiresAt: new Date(Date.now() + 10 * 60_000) } });
+  const r = await sendWhatsApp(user.phone!, `Your verification code is ${code}. It expires in 10 minutes.`);
+  redirect(r.ok ? "/app/settings?ok=Code+sent+on+WhatsApp#whatsapp" : "/app/settings?err=Couldn%27t+send+the+WhatsApp+message#whatsapp");
+}
+
+export async function verifyPhoneCode(fd: FormData) {
+  const user = await requireUser();
+  if (!(await rateLimit(`phoneverify:${user.id}`, 8, 900))) redirect("/app/settings?err=Too+many+attempts#whatsapp");
+  const t = await db.authToken.findUnique({ where: { tokenHash: sha256(`${user.id}:${str(fd, "code", 10)}`) } });
+  const phone = normalisePhone(user.phone);
+  if (!t || t.type !== "PHONE_VERIFY" || t.usedAt || t.expiresAt < new Date() || (t.meta as { phone?: string } | null)?.phone !== phone) redirect("/app/settings?err=That+code+isn%27t+valid#whatsapp");
+  await db.$transaction([db.authToken.update({ where: { id: t!.id }, data: { usedAt: new Date() } }), db.user.update({ where: { id: user.id }, data: { phoneVerifiedAt: new Date(), whatsappOptIn: true } })]);
+  await audit(user.id, "whatsapp.opt_in", { type: "User", id: user.id });
+  redirect("/app/settings?ok=WhatsApp+alerts+are+on#whatsapp");
+}
+
+export async function stopWhatsApp() {
+  const user = await requireUser();
+  await db.user.update({ where: { id: user.id }, data: { whatsappOptIn: false } });
+  redirect("/app/settings?ok=WhatsApp+alerts+turned+off#whatsapp");
 }

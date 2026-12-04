@@ -82,5 +82,7 @@ export function hasPlatformRole(user: Pick<User, "platformRole">, needed: Platfo
 export async function requireAdmin(roles: PlatformRole | PlatformRole[] = ["ADMIN"]): Promise<User> {
   const user = await requireUser("/admin");
   if (!hasPlatformRole(user, roles)) redirect("/app?err=Not+authorised");
+  // Optional hard requirement: staff must have two-step login enabled (set REQUIRE_ADMIN_2FA=1 in production).
+  if (process.env.REQUIRE_ADMIN_2FA === "1" && !user.totpEnabledAt) redirect("/app/settings/security?err=Two-step+login+is+required+for+admin+access");
   return user;
 }

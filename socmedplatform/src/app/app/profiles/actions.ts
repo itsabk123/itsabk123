@@ -12,7 +12,10 @@ import { uniqueSlug, slugify } from "@/lib/slug";
 import { completenessScore } from "@/lib/completeness";
 import { bioFingerprint, engagementSignals } from "@/lib/fraud";
 import { audit, track } from "@/lib/audit";
-import { putFile } from "@/lib/storage";
+import { safeFetchText } from "@/lib/safe-fetch";
+import { rateLimit } from "@/lib/rate-limit";
+import { randomToken } from "@/lib/crypto";
+import { putFile, publicMediaUrl } from "@/lib/storage";
 import { hhmmToMinutes } from "@/lib/time";
 import { OFFERING_KINDS, PLATFORMS } from "@/lib/taxonomy";
 
@@ -114,6 +117,7 @@ export async function updateProfile(fd: FormData) {
       subIndustries: list(fd, "subIndustries"),
       niches: list(fd, "niches"),
       website: url(fd, "website"),
+      ...(url(fd, "website") !== p.website ? { websiteVerifiedAt: null, websiteVerifyToken: null } : {}),
       links,
       contactEmail: optStr(fd, "contactEmail", 200),
       showContact: bool(fd, "showContact"),
@@ -325,4 +329,53 @@ export async function deleteProfile(fd: FormData) {
   await audit(user.id, "profile.delete", { type: "Profile", id });
   (await cookies()).delete("mj_profile");
   redirect("/app/profiles?ok=Profile+removed");
+}
+
+/** Upload a profile image or cover (public). Stored under pub/ and served from /api/media. */
+export async function uploadProfileImage(fd: FormData) {
+  const id = str(fd, "id");
+  const user = await guard(id);
+  const file = fd.get("file");
+  const field = str(fd, "field") === "cover" ? "coverUrl" : "avatarUrl";
+  if (!(file instanceof File) || file.size === 0) redirect(`/app/profiles/${id}/edit?err=Choose+an+image+file`);
+  try {
+    const stored = await putFile(file as File, `pub/${id}`, { imagesOnly: true, maxBytes: 2 * 1024 * 1024 });
+    await db.profile.update({ where: { id }, data: { [field]: publicMediaUrl(stored.key) } });
+    await audit(user.id, "profile.image", { type: "Profile", id }, { field });
+  } catch (e) {
+    redirect(`/app/profiles/${id}/edit?err=${encodeURIComponent((e as Error).message)}`);
+  }
+  await recompute(id);
+  redirect(editPath(id, "Image updated"));
+}
+
+/** Website ownership: the owner places a token on their site (meta tag or /.well-known file); we fetch it safely and check. */
+export async function startWebsiteVerification(fd: FormData) {
+  const id = str(fd, "id");
+  await guard(id);
+  const p = await db.profile.findUniqueOrThrow({ where: { id } });
+  if (!p.website) redirect(`/app/profiles/${id}/edit?err=Add+your+website+first+and+save#verification`);
+  await db.profile.update({ where: { id }, data: { websiteVerifyToken: p.websiteVerifyToken ?? `majlis-${randomToken(10)}` } });
+  redirect(editPath(id, "Add the token to your site, then press Check", "#verification"));
+}
+
+export async function checkWebsiteVerification(fd: FormData) {
+  const id = str(fd, "id");
+  const user = await guard(id);
+  if (!(await rateLimit(`webverify:${user.id}`, 10, 3600))) redirect(`/app/profiles/${id}/edit?err=Too+many+checks.+Try+again+later#verification`);
+  const p = await db.profile.findUniqueOrThrow({ where: { id } });
+  if (!p.website || !p.websiteVerifyToken) redirect(editPath(id, undefined, "#verification"));
+  const origin = new URL(p.website!).origin;
+  const token = p.websiteVerifyToken!;
+  let found = false;
+  const file = await safeFetchText(`${origin}/.well-known/majlis-verify.txt`);
+  if (file?.status === 200 && file.text.includes(token)) found = true;
+  if (!found) {
+    const home = await safeFetchText(origin);
+    if (home?.status === 200 && new RegExp(`<meta[^>]+name=["']majlis-verify["'][^>]+content=["']${token}["']`, "i").test(home.text)) found = true;
+  }
+  if (!found) redirect(`/app/profiles/${id}/edit?err=${encodeURIComponent("We couldn't find the token on your site yet. Check the file or meta tag and try again.")}#verification`);
+  await db.profile.update({ where: { id }, data: { websiteVerifiedAt: new Date() } });
+  await audit(user.id, "profile.website_verified", { type: "Profile", id }, { origin });
+  redirect(editPath(id, "Website verified", "#verification"));
 }

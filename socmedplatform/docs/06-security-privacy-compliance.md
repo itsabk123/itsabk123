@@ -11,6 +11,14 @@
 - **Audit log** for logins, profile/campaign changes, contracts, payments, refunds, payouts, moderation, config.
 - **Spam/fraud:** heuristic flags for engagement outliers, duplicate bios, spammy messages (held, not delivered) → human review only.
 
+## Added in the completion pass
+- **Two-step login (TOTP, RFC 6238)** with single-use backup codes; seeds encrypted at rest (AES-256-GCM, key derived from `APP_SECRET`); per-user attempt limits; `REQUIRE_ADMIN_2FA=1` forces it for staff.
+- **SSRF defences** for website verification: http(s) on ports 80/443 only, no credentials in URLs, private/loopback/link-local/metadata ranges blocked, address validated *inside the connection's own DNS lookup* (defeats DNS rebinding), redirects re-validated, 8 s timeout, 256 KB cap. Web-push endpoints are restricted to real browser push services.
+- **Uploads**: optional ClamAV scan that fails closed; avatars served only from the `pub/` prefix with sandboxing CSP; message attachments private to conversation participants (access checked on every request, then a 5-minute signed URL); S3/R2 buckets stay private.
+- **Google OAuth**: state cookie + nonce, audience/issuer/expiry checks, tokens never stored (YouTube ownership read once). Accounts link by *verified* Google email only.
+- **Consent**: analytics only after opt-in; WhatsApp only after phone verification and explicit opt-in (revocable); enquiry form stores consent.
+- CSV exports neutralise spreadsheet formula injection.
+
 ## Privacy (UAE PDPL-oriented — confirm with counsel)
 Data minimisation (nationality optional and never used in matching); consent for marketing; notification preferences; self-serve **data export** and **account deletion** (anonymises profile + identity, retains financial records); private/members-only profile visibility; indexing opt-out; business contact shown only by choice and only to signed-in users.
 

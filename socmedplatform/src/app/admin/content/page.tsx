@@ -1,11 +1,11 @@
 import { db } from "@/lib/db";
 import { Flash, PageHeader } from "@/components/ui";
 import { formatDate } from "@/lib/time";
-import { markContactHandled, savePost } from "../actions";
+import { deleteRedirect, markContactHandled, savePost, saveRedirect } from "../actions";
 
 export default async function Content({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
-  const [posts, messages] = await Promise.all([db.post.findMany({ orderBy: { updatedAt: "desc" } }), db.contactMessage.findMany({ where: { handled: false }, orderBy: { createdAt: "asc" } })]);
+  const [posts, messages, redirects] = await Promise.all([db.post.findMany({ orderBy: { updatedAt: "desc" } }), db.contactMessage.findMany({ where: { handled: false }, orderBy: { createdAt: "asc" } }), db.redirect.findMany({ orderBy: { createdAt: "desc" }, take: 100 })]);
   const editing = sp.edit ? posts.find((p) => p.id === sp.edit) : null;
   return (
     <div className="space-y-8">
@@ -14,7 +14,7 @@ export default async function Content({ searchParams }: { searchParams: Promise<
       <form action={savePost} className="card-pad space-y-3">
         <h2 className="h3">{editing ? "Edit post" : "New post"}</h2>
         <input type="hidden" name="id" value={editing?.id ?? ""} />
-        <div className="grid gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
           <select name="kind" defaultValue={editing?.kind ?? "BLOG"} className="input"><option value="BLOG">Blog</option><option value="RESOURCE">Resource</option><option value="SUCCESS_STORY">Success story</option><option value="FAQ">FAQ</option></select>
           <input name="title" defaultValue={editing?.title} className="input sm:col-span-2" placeholder="Title" required />
           <input name="slug" defaultValue={editing?.slug} className="input" placeholder="slug (optional)" />
@@ -27,6 +27,12 @@ export default async function Content({ searchParams }: { searchParams: Promise<
         <thead><tr><th>Title</th><th>Kind</th><th>Status</th><th>Updated</th></tr></thead>
         <tbody>{posts.map((p) => <tr key={p.id}><td><a href={`/admin/content?edit=${p.id}`} className="link">{p.title}</a></td><td>{p.kind.toLowerCase()}</td><td>{p.status.toLowerCase()}</td><td className="text-muted">{formatDate(p.updatedAt)}</td></tr>)}</tbody>
       </table></section>
+      <section className="space-y-3">
+        <h2 className="h3">Redirects</h2>
+        <p className="text-sm text-muted">Send an old URL to a new one (301 for permanent moves, 307 for temporary). Application paths can't be redirected.</p>
+        <form action={saveRedirect} className="card-pad flex flex-wrap gap-2"><input name="from" className="input flex-1" placeholder="/old-page" required /><input name="to" className="input flex-1" placeholder="/new-page" required /><label className="flex items-center gap-2 text-sm"><input type="checkbox" name="permanent" defaultChecked /> Permanent</label><button className="btn-secondary">Save</button></form>
+        {redirects.length > 0 && <div className="card divide-y divide-line text-sm">{redirects.map((r) => <form key={r.id} action={deleteRedirect} className="flex items-center justify-between px-4 py-2"><input type="hidden" name="id" value={r.id} /><span>{r.fromPath} → {r.toPath} <span className="text-xs text-muted">· {r.permanent ? "301" : "307"} · {r.hits} hits</span></span><button className="text-xs text-muted underline">Remove</button></form>)}</div>}
+      </section>
       <section>
         <h2 className="h3 mb-3">Contact inbox ({messages.length})</h2>
         <div className="space-y-2">{messages.map((m) => (

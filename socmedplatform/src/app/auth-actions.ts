@@ -3,7 +3,10 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { clientIp, createSession, hashPassword, passwordProblem, verifyPassword, getCurrentUser, requireUser } from "@/lib/auth";
 import { rateLimit } from "@/lib/rate-limit";
-import { randomToken, sha256 } from "@/lib/crypto";
+import { randomToken, readSigned, sha256, signValue } from "@/lib/crypto";
+import { decryptField } from "@/lib/crypto";
+import { verifyTotp } from "@/lib/totp";
+import { cookies } from "next/headers";
 import { queueEmail } from "@/lib/notify";
 import { audit, track } from "@/lib/audit";
 import { str } from "@/lib/forms";
@@ -57,8 +60,41 @@ export async function login(fd: FormData) {
   const ok = user ? await verifyPassword(password, user.passwordHash) : await verifyPassword(password, "$2a$12$fRQg4X/FB3keg5LfYGZPmuEwQ52/sPJZrWmaOpTg3aQoOGtfiBlx2");
   if (!user || !ok) redirect(back("/login", { email, next, err: "Email or password is incorrect." }));
   if (user.status !== "ACTIVE") redirect(back("/login", { email, err: "This account is suspended. Contact support to appeal." }));
+  if (user.totpEnabledAt && user.totpSecret) {
+    // Password OK → require the second factor. A signed, 5-minute cookie remembers who passed step one.
+    (await cookies()).set("mj_2fa", signValue({ uid: user.id }, 300), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 300 });
+    redirect(back("/login/2fa", { next }));
+  }
   await createSession(user.id);
   await audit(user.id, "auth.login", { type: "User", id: user.id }, { ip });
+  redirect(next || "/app");
+}
+
+export async function verifyLogin2fa(fd: FormData) {
+  const next = safeNext(str(fd, "next", 300));
+  const jar = await cookies();
+  const pending = readSigned<{ uid: string }>(jar.get("mj_2fa")?.value);
+  if (!pending) redirect(back("/login", { err: "Your sign-in timed out. Please start again." }));
+  if (!(await rateLimit(`2fa:${pending.uid}`, 8, 900))) redirect(back("/login/2fa", { next, err: "Too many attempts. Wait 15 minutes." }));
+  const user = await db.user.findUnique({ where: { id: pending.uid } });
+  if (!user || user.status !== "ACTIVE" || !user.totpSecret) redirect("/login");
+  const code = str(fd, "code", 20).replace(/\s/g, "");
+  let ok = verifyTotp(decryptField(user.totpSecret), code);
+  if (!ok && /^[0-9a-f]{5}-?[0-9a-f]{5}$/i.test(code)) {
+    // One-time backup code.
+    const h = sha256(code.toLowerCase().replace("-", ""));
+    if (user.totpBackupHashes.includes(h)) {
+      ok = true;
+      await db.user.update({ where: { id: user.id }, data: { totpBackupHashes: user.totpBackupHashes.filter((x) => x !== h) } });
+    }
+  }
+  if (!ok) {
+    await audit(user.id, "auth.2fa_failed", { type: "User", id: user.id });
+    redirect(back("/login/2fa", { next, err: "That code isn't right." }));
+  }
+  jar.delete("mj_2fa");
+  await createSession(user.id);
+  await audit(user.id, "auth.login", { type: "User", id: user.id }, { twoFactor: true });
   redirect(next || "/app");
 }
 

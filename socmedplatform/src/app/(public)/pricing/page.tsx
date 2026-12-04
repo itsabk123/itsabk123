@@ -7,7 +7,7 @@ export const metadata = { title: "Pricing", description: "Free to join. Pay a co
 export const dynamic = "force-dynamic";
 
 export default async function Pricing() {
-  const [plans, commission, vat] = await Promise.all([db.plan.findMany({ where: { isActive: true }, orderBy: { sort: "asc" } }), getConfig("commission"), getConfig("vat")]);
+  const [plans, commission, vat, features] = await Promise.all([db.plan.findMany({ where: { isActive: true }, orderBy: { sort: "asc" } }), getConfig("commission"), getConfig("vat"), getConfig("features")]);
   return (
     <div className="page py-14">
       <div className="eyebrow mb-3">Pricing</div>
@@ -22,7 +22,7 @@ export default async function Pricing() {
             {p.tagline && <p className="mt-1 text-sm text-muted">{p.tagline}</p>}
             <div className="mt-4 font-serif text-3xl text-ink">{p.priceMonthlyFils ? formatAed(p.priceMonthlyFils) : p.code === "FREE" ? "Free" : <span className="text-xl">Founding pricing on request</span>}<span className="text-sm text-muted">{p.priceMonthlyFils ? " / month" : ""}</span></div>
             <ul className="mt-4 flex-1 space-y-2 text-sm">{p.features.map((f) => <li key={f}>— {f}</li>)}</ul>
-            <Link href={p.code === "FREE" ? "/signup" : `/contact?topic=general&plan=${p.code}`} className={`mt-6 ${p.code === "FREE" ? "btn-primary" : "btn-secondary"}`}>{p.code === "FREE" ? "Get started" : "Talk to us"}</Link>
+            <Link href={p.code === "FREE" ? "/signup" : features.subscriptionsCheckout ? "/app/billing" : `/contact?topic=general&plan=${p.code}`} className={`mt-6 ${p.code === "FREE" ? "btn-primary" : "btn-secondary"}`}>{p.code === "FREE" ? "Get started" : features.subscriptionsCheckout ? "Choose plan" : "Talk to us"}</Link>
           </div>
         ))}
         {!plans.length && <p className="text-muted">Plans are being finalised.</p>}

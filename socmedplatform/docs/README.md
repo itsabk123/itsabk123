@@ -8,3 +8,5 @@
 7. [Testing](07-testing.md)
 8. [Deployment & maintenance](08-deployment-and-operations.md)
 9. [Launch, growth & KPIs](09-launch-and-growth.md)
+10. [Hosting guide & go-live checklist](10-hosting-guide.md)
+11. [Completion status](11-completion-status.md)

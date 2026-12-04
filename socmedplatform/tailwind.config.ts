@@ -9,10 +9,10 @@ export default {
         charcoal: "#2B2F36",
         muted: "#6B6F76",
         line: "#E6E1D8",
-        gold: { DEFAULT: "#A8844E", soft: "#F3ECDF" },
+        gold: { DEFAULT: "#8A6A36", soft: "#F3ECDF" }, // DEFAULT darkened for WCAG AA text contrast on paper
         accent: { DEFAULT: "#2F55D4", soft: "#E9EEFC" },
         ok: "#2F7A4F",
-        warn: "#A86B12",
+        warn: "#8A5509",
         bad: "#B4372F",
       },
       fontFamily: {

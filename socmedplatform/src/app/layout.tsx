@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { t } from "@/lib/i18n";
 import { SITE } from "@/lib/site";
+import { ConsentBanner } from "@/components/consent-banner";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
@@ -17,7 +18,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const { locale, dir } = await t();
   return (
     <html lang={locale} dir={dir}>
-      <body className="min-h-screen">{children}</body>
+      <body className="min-h-screen">{children}<ConsentBanner /></body>
     </html>
   );
 }

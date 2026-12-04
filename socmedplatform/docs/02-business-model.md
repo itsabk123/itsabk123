@@ -5,7 +5,7 @@ All numbers are **admin-configurable** (Admin → Pricing & config) and seeded a
 | Stream | Status in build | Mechanics |
 |---|---|---|
 | Marketplace commission | **Live** | % per deal kind (podcast sponsorship, influencer, guest, UGC, events, ambassador), deducted from payee payout; agency discount; minimum paid deal; VAT on platform fee. `src/lib/fees.ts` |
-| Subscriptions | **Live (manual activation)** | Plans editable in admin; free-tier limits enforced (active campaigns, invites/applications per 30 days). Self-serve recurring billing off until a provider is confirmed — admins grant plans after invoicing. |
+| Subscriptions | **Live** | Plans editable in admin; free-tier limits enforced. Self-serve checkout via Stripe Billing (paste a Price id per plan; webhook-driven activation, past-due handling, customer portal) behind an admin switch — or grant plans manually. Sandbox provider for testing. |
 | Featured placement | **Live** | Admin sets `featuredUntil`; shown in a separate strip labelled "Featured · paid placement", never mixed into organic ranking. |
 | Founding promotions | **Live (config)** | Promotion records (commission discount, free featured days, free verification, first campaign fee-free) with expiry and max redemptions. |
 | Lead generation | Designed, not built | Requires explicit consent flows; phase 6. |

@@ -1,3 +1,5 @@
+> **Start with [10-hosting-guide.md](10-hosting-guide.md)** — step-by-step for Vercel+Neon+R2, a Docker VPS, or cPanel, and a go-live checklist.
+
 # 08 · Deployment & maintenance
 
 ## Requirements

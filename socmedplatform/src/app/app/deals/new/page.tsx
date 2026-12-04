@@ -63,14 +63,14 @@ export default async function NewDeal({ searchParams }: { searchParams: Promise<
         )}
         <div><label className="label" htmlFor="title">Title</label><input id="title" name="title" className="input" defaultValue={campaign ? campaign.name : offering?.title ?? ""} placeholder="e.g. Ramadan launch — 2 reels + 3 stories" /></div>
         <div><label className="label" htmlFor="deliverables">Deliverables</label><textarea id="deliverables" name="deliverables" className="input font-mono text-sm" rows={4} defaultValue={defaultDeliverables} required /><p className="hint">One per line. Add a due date as "— 2026-12-15".</p></div>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div><label className="label" htmlFor="price">Price (AED)</label><input id="price" name="price" inputMode="decimal" className="input" defaultValue={defaultPrice} placeholder={isGuestFlow ? "0 for a free appearance" : ""} /></div>
           <div><label className="label" htmlFor="payer">Who pays?</label>
             <select id="payer" name="payer" className="input" defaultValue={payerDefault === acting.id ? "me" : "them"}><option value="me">{acting.displayName} pays</option><option value="them">{to.displayName} pays</option></select>
           </div>
           <div><label className="label" htmlFor="publishDate">Target publish date</label><input id="publishDate" name="publishDate" type="date" className="input" /></div>
         </div>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div><label className="label" htmlFor="revisions">Revision rounds</label><input id="revisions" name="revisions" type="number" min={0} max={5} defaultValue={1} className="input" /></div>
           <div className="sm:col-span-2"><label className="label" htmlFor="exclusivity">Exclusivity</label><input id="exclusivity" name="exclusivity" className="input" placeholder="e.g. No competing real-estate brands for 30 days" /></div>
         </div>

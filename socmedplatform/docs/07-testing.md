@@ -2,10 +2,12 @@
 
 | Suite | Command | Covers |
 |---|---|---|
-| Unit (Vitest, 26 tests) | `npm test` | Matching (fit, budget, missing data, weights, outliers, no protected attributes, exclusion) · fees & VAT · state machine & payout guard · contract determinism & wording · payer defaults · timezone & slot generation · liquidity flags · fraud & spam heuristics · compliance & permit expiry · money parsing |
-| End-to-end (Playwright, 21 steps) | `npm run build && npm start` then `node tests/e2e/flow.mjs` (with `npm run db:seed:demo`, `ALLOW_SANDBOX_PAYMENTS=1`) | Auth redirect · sign-up + email verify · onboarding/publish · discovery match scores · package request · counter & accept · dual signature · no payout before payment · forged webhook rejected · sandbox payment → FUNDED/HELD/invoice · start/submit · tracked-link dedupe · approve → COMPLETED/ELIGIBLE/CRM · double-blind reviews · cross-tenant deal access blocked · admin console blocked · admin payout · guest pitch · multi-role account · 375px no horizontal scroll |
+| Unit + integration (Vitest, 48 tests) | `npm test` | Matching · fees/VAT · deal state machine · contracts · time/slots · liquidity · fraud · compliance · **TOTP vectors** · field encryption & signed cookies · market pricing · **SSRF guard (incl. DNS-rebinding defence)** · CSV injection · push allowlist · file sniffing · **S3 driver vs a real S3-compatible server** · **SMTP vs a real SMTP server** · **ClamAV protocol** |
+| Browser E2E #1 (21 steps) | `npm run test:e2e` | Core marketplace flow: auth, onboarding, discovery, deal, contract, payment, delivery, tracked link, approval, reviews, tenant isolation, admin payout, multi-role, mobile |
+| Browser E2E #2 (17 steps) | `npm run test:e2e2` | 2FA, disputes & refunds, NPS, bookings, attachments, subscriptions, enquiries, media kit & calculators, image upload, redirects, SSRF, reports, Arabic RTL, **axe accessibility** |
+| Slow network | `npm run test:perf` (`NET=3g` for 3G) | Mobile viewport, CPU 4× slower, throttled network: FCP, LCP, CLS, bytes |
+| Load | `npm run test:load` | Concurrent connections against public and signed-in pages |
 | Types | `npm run typecheck` | |
+| Deployment self-check | `npm run doctor` | Env/DB/readiness report |
 
-Last run: all 26 unit tests and 21/21 e2e steps passed.
-
-**Still to add:** load test (k6) on discovery and deal pages; dispute/refund e2e; booking reschedule e2e; accessibility audit (axe); Arabic RTL visual regression; slow-network Lighthouse run.
+Run the browser suites against a **production build** (`npm run build && npm start`) with `ALLOW_SANDBOX_PAYMENTS=1`, after `npm run db:seed:demo`. Playwright is resolved from a global install (`npm i -g playwright`). CI (`.github/workflows/ci.yml`) runs everything on every push.

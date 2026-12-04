@@ -9,7 +9,7 @@ export default async function Contact({ searchParams }: { searchParams: Promise<
       <p className="lead mt-4">Partnerships, assisted matchmaking, support or press. We reply within two business days (UAE).</p>
       <div className="mt-8"><Flash sp={sp} /></div>
       <form action={submitContact} className="card-pad space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div><label className="label" htmlFor="name">Name</label><input id="name" name="name" required className="input" maxLength={120} /></div>
           <div><label className="label" htmlFor="email">Email</label><input id="email" name="email" type="email" required className="input" maxLength={200} /></div>
         </div>

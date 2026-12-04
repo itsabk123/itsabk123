@@ -2,7 +2,8 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { Flash, PageHeader } from "@/components/ui";
 import { formatDateTime } from "@/lib/time";
-import { changePassword, deleteAccount, saveNotificationPrefs, signOutEverywhere, updateAccount } from "./actions";
+import { changePassword, deleteAccount, saveNotificationPrefs, sendPhoneCode, signOutEverywhere, stopWhatsApp, updateAccount, verifyPhoneCode } from "./actions";
+import { whatsappEnabled } from "@/lib/whatsapp";
 
 const GROUPS: [string, string, boolean][] = [["deals", "Proposals, contracts and deliverables", true], ["messages", "New messages", false], ["bookings", "Bookings and reminders", true], ["payments", "Payments and payouts", true], ["opportunities", "New matching opportunities (max daily)", false], ["marketing", "Product news", false]];
 
@@ -21,7 +22,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       <Flash sp={sp} />
       <form action={updateAccount} className="card-pad space-y-4">
         <h2 className="h3">Account</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div><label className="label" htmlFor="name">Name</label><input id="name" name="name" defaultValue={user.name} className="input" /></div>
           <div><label className="label" htmlFor="email">Email</label><input id="email" value={user.email} disabled className="input opacity-60" /><p className="hint">{user.emailVerifiedAt ? "Verified" : "Not verified"}</p></div>
           <div><label className="label" htmlFor="phone">Phone (optional)</label><input id="phone" name="phone" defaultValue={user.phone ?? ""} className="input" placeholder="+971…" /></div>
@@ -42,14 +43,32 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <button className="btn-secondary">Save preferences</button>
       </form>
 
+      {whatsappEnabled() && (
+        <section id="whatsapp" className="card-pad space-y-3 text-sm">
+          <h2 className="h3">WhatsApp alerts</h2>
+          <p className="text-muted">Get short alerts for proposals, payments and bookings on WhatsApp. Off unless you verify your phone and opt in; you can stop at any time.</p>
+          {user.whatsappOptIn ? <form action={stopWhatsApp} className="flex items-center gap-3"><span className="badge-ok">On</span><button className="btn-ghost btn-sm">Turn off</button></form> : (
+            <div className="space-y-2">
+              <form action={sendPhoneCode}><button className="btn-secondary btn-sm" disabled={!user.phone}>Send verification code to {user.phone ?? "(add a phone above)"}</button></form>
+              <form action={verifyPhoneCode} className="flex gap-2"><input name="code" inputMode="numeric" className="input !w-40" placeholder="6-digit code" /><button className="btn-primary btn-sm">Verify & turn on</button></form>
+            </div>
+          )}
+        </section>
+      )}
+
       <section className="card-pad space-y-3 text-sm">
         <h2 className="h3">Plan</h2>
-        {subs.length ? subs.map((s) => <div key={s.id}>{s.plan.name} · {s.status.toLowerCase()}</div>) : <p className="text-muted">Free plan. See <a href="/pricing" className="link">pricing</a> for upgrades — paid plans are activated by our team during the founding period.</p>}
+        {subs.length ? subs.map((s) => <div key={s.id}>{s.plan.name} · {s.status.toLowerCase()}</div>) : <p className="text-muted">Free plan. <a href="/app/billing" className="link">See plans & billing</a>.</p>}
+      </section>
+
+      <section className="card-pad flex flex-wrap items-center justify-between gap-3 text-sm">
+        <div><h2 className="h3">Two-step login</h2><p className="text-muted">{user.totpEnabledAt ? "On — your account needs an authenticator code at sign-in." : "Off — add a second factor to protect your account."}</p></div>
+        <a href="/app/settings/security" className="btn-secondary btn-sm">{user.totpEnabledAt ? "Manage" : "Set up"}</a>
       </section>
 
       <form action={changePassword} className="card-pad space-y-4">
         <h2 className="h3">Password</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div><label className="label" htmlFor="current">Current password</label><input id="current" name="current" type="password" required className="input" autoComplete="current-password" /></div>
           <div><label className="label" htmlFor="password">New password</label><input id="password" name="password" type="password" required minLength={10} className="input" autoComplete="new-password" /></div>
         </div>

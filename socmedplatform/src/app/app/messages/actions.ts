@@ -7,6 +7,7 @@ import { str } from "@/lib/forms";
 import { rateLimit } from "@/lib/rate-limit";
 import { spamScore } from "@/lib/fraud";
 import { notifyProfile } from "@/lib/notify";
+import { putFile } from "@/lib/storage";
 
 export async function startConversation(fd: FormData) {
   const user = await requireUser();
@@ -30,7 +31,9 @@ export async function sendMessage(fd: FormData) {
   const conversationId = str(fd, "conversationId");
   const body = str(fd, "body", 5000);
   const back = str(fd, "back") || `/app/messages/${conversationId}`;
-  if (!body) redirect(back);
+  const file = fd.get("attachment");
+  const hasFile = file instanceof File && file.size > 0;
+  if (!body && !hasFile) redirect(back);
   const parts = await db.conversationParticipant.findMany({ where: { conversationId } });
   const mine = [];
   for (const p of parts) if (await canActFor(user.id, p.profileId)) mine.push(p);
@@ -42,7 +45,12 @@ export async function sendMessage(fd: FormData) {
   const others = parts.filter((p) => p.profileId !== sender.profileId);
   const blocked = await db.block.findFirst({ where: { blockerProfileId: { in: others.map((o) => o.profileId) }, blockedProfileId: sender.profileId } });
   if (blocked) redirect(`${back}?err=This+person+isn%27t+accepting+messages+from+you`);
-  await db.message.create({ data: { conversationId, senderProfileId: sender.profileId, senderUserId: user.id, body, flaggedSpam: score >= 0.7, attachmentUrl: str(fd, "attachmentUrl", 500) || null } });
+  let att: { key: string; name: string } | null = null;
+  if (hasFile) {
+    try { const f = await putFile(file as File, `att/${conversationId}`); att = { key: f.key, name: f.name }; }
+    catch (e) { redirect(`${back}${back.includes("?") ? "&" : "?"}err=${encodeURIComponent((e as Error).message)}`); }
+  }
+  await db.message.create({ data: { conversationId, senderProfileId: sender.profileId, senderUserId: user.id, body: body || "(attachment)", flaggedSpam: score >= 0.7, attachmentKey: att?.key, attachmentName: att?.name } });
   await db.conversation.update({ where: { id: conversationId }, data: { lastMessageAt: new Date() } });
   await db.conversationParticipant.update({ where: { id: sender.id }, data: { lastReadAt: new Date() } });
   if (score >= 0.7) {

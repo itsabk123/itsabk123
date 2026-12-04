@@ -47,6 +47,14 @@ export const stripeProvider: PaymentProvider = {
     if (Math.abs(Date.now() / 1000 - Number(parts.t)) > 300) throw new Error("Stale webhook");
     const evt = JSON.parse(raw) as { id: string; type: string; data: { object: Record<string, unknown> } };
     const obj = evt.data.object;
+    const meta = (obj.metadata ?? {}) as Record<string, string>;
+    if (evt.type === "checkout.session.completed" && obj.mode === "subscription")
+      return { kind: "subscription", eventId: evt.id, userId: meta.userId, planCode: meta.planCode, customerId: String(obj.customer ?? ""), subscriptionId: String(obj.subscription ?? ""), status: "ACTIVE" };
+    if (evt.type === "customer.subscription.updated" || evt.type === "customer.subscription.deleted") {
+      const st = String(obj.status);
+      return { kind: "subscription", eventId: evt.id, userId: meta.userId, planCode: meta.planCode, customerId: String(obj.customer ?? ""), subscriptionId: String(obj.id), periodEnd: Number(obj.current_period_end ?? 0) || undefined,
+        status: evt.type === "customer.subscription.deleted" || ["canceled", "unpaid", "incomplete_expired"].includes(st) ? "CANCELLED" : st === "past_due" ? "PAST_DUE" : "ACTIVE" };
+    }
     if (evt.type === "checkout.session.completed" && obj.payment_status === "paid")
       return { kind: "succeeded", providerRef: String(obj.id), eventId: evt.id };
     if (evt.type === "checkout.session.async_payment_failed" || evt.type === "checkout.session.expired")
@@ -56,6 +64,22 @@ export const stripeProvider: PaymentProvider = {
       return { kind: "refunded", providerRef: "", paymentId: meta.paymentId, eventId: evt.id, amountFils: Number(obj.amount_refunded ?? 0) };
     }
     return { kind: "ignored", eventId: evt.id };
+  },
+  async createSubscriptionCheckout(req) {
+    if (!req.priceId) throw new Error("This plan has no Stripe price configured");
+    let customerId = req.customerId ?? undefined;
+    if (!customerId) customerId = String((await stripe("/customers", { email: req.customerEmail, "metadata[userId]": req.userId })).id);
+    const s = await stripe("/checkout/sessions", {
+      mode: "subscription", customer: customerId, "line_items[0][price]": req.priceId, "line_items[0][quantity]": "1",
+      client_reference_id: req.userId, "metadata[userId]": req.userId, "metadata[planCode]": req.planCode,
+      "subscription_data[metadata][userId]": req.userId, "subscription_data[metadata][planCode]": req.planCode,
+      success_url: req.successUrl, cancel_url: req.cancelUrl,
+    });
+    return { url: String(s.url), customerId };
+  },
+  async createBillingPortal(customerId, returnUrl) {
+    const s = await stripe("/billing_portal/sessions", { customer: customerId, return_url: returnUrl });
+    return { url: String(s.url) };
   },
   async refund(providerRef, amountFils) {
     try {

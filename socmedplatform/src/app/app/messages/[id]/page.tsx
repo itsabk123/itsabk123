@@ -30,15 +30,15 @@ export default async function Conversation({ params, searchParams }: { params: P
       <div className="card-pad space-y-3">
         {c.messages.map((m) => (
           <div key={m.id} className={`max-w-[85%] rounded-2xl px-4 py-2 text-sm ${m.senderProfileId === mine.profileId ? "ms-auto bg-ink text-paper" : "bg-paper"}`}>
-            <div className="whitespace-pre-line">{m.flaggedSpam && m.senderProfileId !== mine.profileId ? <span className="italic text-muted">Message held for review</span> : m.body}</div>
+            <div className="whitespace-pre-line">{m.flaggedSpam && m.senderProfileId !== mine.profileId ? <span className="italic text-muted">Message held for review</span> : m.body}{m.attachmentKey && !(m.flaggedSpam && m.senderProfileId !== mine.profileId) && <a href={`/api/attachments/${m.id}`} target="_blank" rel="noopener" className="mt-1 block underline">📎 {m.attachmentName ?? "Attachment"}</a>}</div>
             <div className={`mt-1 text-[11px] ${m.senderProfileId === mine.profileId ? "text-paper/60" : "text-muted"}`}>{formatDateTime(m.createdAt, user.timezone)}</div>
           </div>
         ))}
         {!c.messages.length && <p className="text-sm text-muted">Say hello — keep it specific about what you'd like to do together.</p>}
-        <form action={sendMessage} className="flex gap-2 border-t border-line pt-4">
+        <form action={sendMessage} encType="multipart/form-data" className="flex flex-wrap gap-2 border-t border-line pt-4">
           <input type="hidden" name="conversationId" value={c.id} />
-          <textarea name="body" className="input !min-h-[44px] flex-1" rows={2} required placeholder="Write a message…" />
-          <button className="btn-primary self-end">Send</button>
+          <textarea name="body" className="input !min-h-[44px] flex-1" rows={2} placeholder="Write a message…" />
+          <input name="attachment" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" aria-label="Attach a file" className="w-full text-xs text-muted" /><button className="btn-primary self-end">Send</button>
         </form>
       </div>
       {other && (

@@ -22,7 +22,7 @@ export default async function Saved({ searchParams }: { searchParams: Promise<Re
         {saved.length ? lists.map((l) => (
           <div key={l} className="mb-6">
             <div className="stat-label mb-2">{l}</div>
-            <div className="grid gap-2 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
               {saved.filter((s) => s.listName === l).map((s) => (
                 <div key={s.id} className="card flex items-center gap-3 p-3">
                   <Avatar src={s.profile.avatarUrl} name={s.profile.displayName} size={36} />

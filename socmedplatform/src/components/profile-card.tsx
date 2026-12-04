@@ -14,7 +14,7 @@ export function ProfileCard({ item, showMatch = true }: { item: DiscoveryItem; s
     p.type === "PODCAST" ? [p.podcast?.format === "BOTH" ? "Audio + video" : p.podcast?.format === "VIDEO" ? "Video podcast" : "Audio podcast", p.podcast?.frequency].filter(Boolean).join(" · ") :
     p.headline;
   return (
-    <Link href={`/p/${p.slug}`} className="card group flex flex-col gap-4 p-5 no-underline transition-colors hover:border-ink">
+    <Link href={`/p/${p.slug}`} className="card group flex min-w-0 flex-col gap-4 p-5 no-underline transition-colors hover:border-ink">
       <div className="flex items-start gap-3">
         <Avatar src={p.avatarUrl} name={p.displayName} size={52} />
         <div className="min-w-0 flex-1">

@@ -21,7 +21,7 @@ export default async function AdminFinance({ searchParams }: { searchParams: Pro
     <div className="space-y-8">
       <PageHeader title="Finance" sub="Payments are only counted once the provider confirms them. Payouts can only be marked paid after completion with no open dispute." />
       <Flash sp={sp} />
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Confirmed payments" value={formatAed(s("SUCCEEDED")?._sum.amountFils ?? 0)} note={`${s("SUCCEEDED")?._count ?? 0} payments`} />
         <Stat label="Commission (gross)" value={formatAed(sums.reduce((a, x) => a + (x._sum.commissionFils ?? 0), 0))} note={`VAT on fees ${formatAed(sums.reduce((a, x) => a + (x._sum.vatFils ?? 0), 0))}`} />
         <Stat label="Held / on hold" value={formatAed(held._sum.amountFils ?? 0)} note={`${held._count} payouts`} />
@@ -44,7 +44,7 @@ export default async function AdminFinance({ searchParams }: { searchParams: Pro
           <tbody>{payments.map((p) => <tr key={p.id}><td className="text-muted">{formatDate(p.createdAt)}</td><td><Link href={`/app/deals/${p.deal.id}`} className="link">{p.deal.title}</Link></td><td>{formatAed(p.amountFils)}</td><td>{formatAed(p.commissionFils)}</td><td>{p.provider}<div className="text-xs text-muted">{p.providerRef}</div></td><td><span className="badge">{p.status.toLowerCase()}</span>{p.failureReason && <div className="text-xs text-bad">{p.failureReason}</div>}</td></tr>)}</tbody>
         </table></div>
       </section>
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section><h2 className="h3 mb-3">Refunds</h2><div className="card divide-y divide-line text-sm">{refunds.map((r) => <div key={r.id} className="flex justify-between px-4 py-2"><span>{formatAed(r.amountFils)} · {r.reason}</span><span className="badge">{r.status.toLowerCase()}</span></div>)}{!refunds.length && <p className="p-4 text-muted">None.</p>}</div></section>
         <section><h2 className="h3 mb-3">Webhook log (reconciliation)</h2><div className="card divide-y divide-line text-xs">{events.map((e) => <div key={e.id} className="flex justify-between px-4 py-2"><span>{e.provider} · {e.type} · {e.eventId}</span><span className="text-muted">{formatDateTime(e.processedAt)}</span></div>)}{!events.length && <p className="p-4 text-muted">No events.</p>}</div></section>
       </div>

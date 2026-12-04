@@ -22,7 +22,7 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
       <PageHeader eyebrow="Get started" title={type ? `Create your ${type[1].toLowerCase()} profile` : "What would you like to do first?"} sub="Just the basics now — you can explore the marketplace straight away and fill in the rest later." />
       <Flash sp={sp} />
       {!type ? (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {TYPES.map(([v, l, s]) => (
             <a key={v} href={`/app/onboarding?role=${v}`} className="card p-5 no-underline hover:border-ink"><div className="h3">{l}</div><p className="mt-1 text-sm text-muted">{s}</p></a>
           ))}
@@ -43,7 +43,7 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
             </div>
           )}
           <div><label className="label" htmlFor="headline">One-line headline</label><input id="headline" name="headline" className="input" maxLength={160} placeholder={type[0] === "PODCAST" ? "Weekly conversations with Gulf founders" : type[0] === "GUEST" ? "Fintech founder on building in the GCC" : ""} /></div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div><label className="label" htmlFor="emirate">Emirate</label><Select name="emirate" options={EMIRATES} /></div>
             <div><label className="label" htmlFor="industry">Industry</label><Select name="industry" options={INDUSTRIES} /></div>
           </div>

@@ -13,7 +13,7 @@ export default async function Profiles({ searchParams }: { searchParams: Promise
       <PageHeader title="My profiles" sub="Every role you operate — owned by you or managed through your organizations." actions={<Link href="/app/onboarding" className="btn-primary">Add a profile</Link>} />
       <Flash sp={sp} />
       {profiles.length ? (
-        <div className="grid gap-3">
+        <div className="grid grid-cols-1 gap-3">
           {profiles.map((p) => (
             <div key={p.id} className="card flex flex-wrap items-center gap-4 p-4">
               <Avatar src={p.avatarUrl} name={p.displayName} size={44} />

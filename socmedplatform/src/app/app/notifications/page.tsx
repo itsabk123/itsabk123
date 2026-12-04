@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { Empty, PageHeader } from "@/components/ui";
 import { formatDateTime } from "@/lib/time";
+import { PushToggle } from "@/components/push-toggle";
+import { pushEnabled } from "@/lib/push";
 
 async function markAll() {
   "use server";
@@ -18,6 +20,7 @@ export default async function Notifications() {
   return (
     <div className="max-w-3xl">
       <PageHeader title="Notifications" actions={<><form action={markAll}><button className="btn-secondary btn-sm">Mark all read</button></form><Link href="/app/settings#notifications" className="btn-ghost btn-sm">Preferences</Link></>} />
+      {pushEnabled() && <div className="mb-4"><PushToggle publicKey={process.env.VAPID_PUBLIC_KEY!} /></div>}
       {items.length ? (
         <div className="card divide-y divide-line">
           {items.map((n) => (

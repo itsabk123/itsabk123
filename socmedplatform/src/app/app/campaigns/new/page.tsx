@@ -26,7 +26,7 @@ export default async function NewCampaign({ searchParams }: { searchParams: Prom
         <Autosave formId="campaign-form" storageKey={`campaign-draft-${acting.id}`} />
         <Step n={1} title="Goal">
           <div><label className="label" htmlFor="name">Campaign name *</label><input id="name" name="name" required className="input" placeholder="e.g. Q1 off-plan launch — Dubai Hills" /></div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div><label className="label" htmlFor="objective">Objective *</label><Select name="objective" options={CAMPAIGN_OBJECTIVES} required /></div>
             <div><label className="label" htmlFor="industry">Industry</label><Select name="industry" options={INDUSTRIES} value={acting.industry} /></div>
           </div>
@@ -37,7 +37,7 @@ export default async function NewCampaign({ searchParams }: { searchParams: Prom
           <div><label className="label" htmlFor="targetCustomer">Target customer</label><textarea id="targetCustomer" name="targetCustomer" className="input" rows={2} placeholder="Who are you trying to reach and what do they care about?" /></div>
           <div><span className="label">Emirates</span><Checks name="targetEmirates" options={EMIRATES} /><p className="hint">Leave empty for all UAE.</p></div>
           <div><span className="label">Languages</span><Checks name="languages" options={LANGUAGES.map((l) => l.code)} labels={langLabels} /></div>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div><label className="label" htmlFor="audienceType">Audience</label><Select name="audienceType" options={["B2C", "B2B", "BOTH"]} labels={{ BOTH: "Both" }} /></div>
             <div><label className="label" htmlFor="ageMin">Age from</label><input id="ageMin" name="ageMin" type="number" min={13} max={99} className="input" /></div>
             <div><label className="label" htmlFor="ageMax">Age to</label><input id="ageMax" name="ageMax" type="number" min={13} max={99} className="input" /></div>
@@ -51,7 +51,7 @@ export default async function NewCampaign({ searchParams }: { searchParams: Prom
           <div><label className="label" htmlFor="minAudience">Minimum audience size</label><input id="minAudience" name="minAudience" inputMode="numeric" className="input" placeholder="Optional — smaller, relevant audiences often perform better" /></div>
         </Step>
         <Step n={4} title="Budget & timing">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div><label className="label" htmlFor="budgetMin">Budget per creator from (AED)</label><input id="budgetMin" name="budgetMin" inputMode="decimal" className="input" /></div>
             <div><label className="label" htmlFor="budgetMax">Up to (AED)</label><input id="budgetMax" name="budgetMax" inputMode="decimal" className="input" /></div>
             <div><label className="label" htmlFor="startDate">Start</label><input id="startDate" name="startDate" type="date" className="input" /></div>
@@ -62,7 +62,7 @@ export default async function NewCampaign({ searchParams }: { searchParams: Prom
           <div><label className="label" htmlFor="deliverables">Deliverables</label><textarea id="deliverables" name="deliverables" className="input font-mono text-sm" rows={3} placeholder={"2x Reel\n1x Host-read mid-roll\n3x Story"} /><p className="hint">One per line, e.g. "2x Reel".</p></div>
           <div><label className="label" htmlFor="instructions">Creative brief</label><textarea id="instructions" name="instructions" className="input" rows={6} />
             <div className="mt-2"><DraftButton kind="campaign_brief" target="instructions" /></div></div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div><label className="label" htmlFor="callToAction">Call to action</label><input id="callToAction" name="callToAction" className="input" placeholder="e.g. Book a viewing" /></div>
             <div><label className="label" htmlFor="landingUrl">Landing page</label><input id="landingUrl" name="landingUrl" className="input" placeholder="https://" /></div>
           </div>

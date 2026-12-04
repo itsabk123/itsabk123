@@ -12,9 +12,11 @@ import { approverProfileId, payeeProfileId } from "@/lib/deal-roles";
 import { getConfig } from "@/lib/config";
 import { calculateFees } from "@/lib/fees";
 import { sendMessage } from "../../messages/actions";
+import { negotiationHint, priceStats } from "@/lib/market";
+import { OFFERING_KINDS } from "@/lib/taxonomy";
 import {
   acceptProposal, addTrackingLink, cancelDeal, counterProposal, declineDeal, leaveReview, openDispute,
-  recordMetric, reviewDeliverable, signContract, startPayment, startWork, submitDeliverable,
+  recordMetric, reviewDeliverable, signContract, startPayment, startWork, submitDeliverable, submitNps,
 } from "../actions";
 
 type Deliv = { title: string; dueDate?: string | null };
@@ -65,18 +67,20 @@ export default async function DealRoom({ params, searchParams }: { params: Promi
   const succeeded = deal.payments.find((p) => p.status === "SUCCEEDED" || p.status === "PARTIALLY_REFUNDED" || p.status === "REFUNDED");
   const stepIdx = STEPS.indexOf(deal.status as (typeof STEPS)[number]);
   const nameOf = (pid: string | null | undefined) => (pid === deal.initiatorProfileId ? deal.initiator.displayName : pid === deal.recipientProfileId ? deal.recipient.displayName : "—");
+  const stats = deal.offering ? await priceStats(deal.offering.kind, (payee === deal.initiatorProfileId ? deal.initiator : deal.recipient).emirate) ?? (await priceStats(deal.offering.kind)) : null;
+  const hint = current && ["PROPOSED", "NEGOTIATING"].includes(deal.status) ? negotiationHint(current.priceFils, stats, iAmPayer || agreed === null && current.payerProfileId === me ? "payer" : "payee") : null;
   const clicks = deal.trackingLinks.reduce((s, l) => s + l.clicks, 0);
   const proposalForm = (label: string) => (
     <form action={counterProposal} className="space-y-3">
       <input type="hidden" name="dealId" value={deal.id} />
       <div><label className="label text-xs" htmlFor="deliverables">Deliverables (one per line, optional "— YYYY-MM-DD")</label>
         <textarea id="deliverables" name="deliverables" className="input font-mono text-sm" rows={3} defaultValue={(current?.deliverables as Deliv[] | undefined)?.map((d) => `${d.title}${d.dueDate ? ` — ${d.dueDate}` : ""}`).join("\n")} required /></div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div><label className="label text-xs" htmlFor="price">Price (AED)</label><input id="price" name="price" inputMode="decimal" className="input" defaultValue={current ? current.priceFils / 100 : ""} /></div>
         <div><label className="label text-xs" htmlFor="payer">Payer</label><select id="payer" name="payer" className="input" defaultValue={current?.payerProfileId === me ? "me" : "them"}><option value="me">{meP.displayName}</option><option value="them">{other.displayName}</option></select></div>
         <div><label className="label text-xs" htmlFor="publishDate">Publish date</label><input id="publishDate" name="publishDate" type="date" className="input" defaultValue={current?.publishDate?.toISOString().slice(0, 10)} /></div>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div><label className="label text-xs" htmlFor="revisions">Revisions</label><input id="revisions" name="revisions" type="number" min={0} max={5} className="input" defaultValue={current?.revisions ?? 1} /></div>
         <div className="sm:col-span-2"><label className="label text-xs" htmlFor="exclusivity">Exclusivity</label><input id="exclusivity" name="exclusivity" className="input" defaultValue={current?.exclusivity ?? ""} /></div>
       </div>
@@ -111,7 +115,7 @@ export default async function DealRoom({ params, searchParams }: { params: Promi
         </ol>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
         <div className="min-w-0 space-y-6">
           {/* Next action */}
           <section className="card-pad space-y-4">
@@ -162,6 +166,15 @@ export default async function DealRoom({ params, searchParams }: { params: Promi
                 <button className="btn-primary">Submit review</button>
               </form>
             ))}
+            {deal.status === "COMPLETED" && !(await db.npsResponse.findUnique({ where: { userId_dealId: { userId: user.id, dealId: deal.id } } })) && (
+              <form action={submitNps} className="space-y-2 border-t border-line pt-3">
+                <input type="hidden" name="dealId" value={deal.id} />
+                <div className="label">How likely are you to recommend this platform to a colleague? (0 = not at all, 10 = very likely)</div>
+                <div className="flex flex-wrap gap-1">{Array.from({ length: 11 }, (_, i) => <label key={i} className="check !px-2.5"><input type="radio" name="score" value={i} required />{i}</label>)}</div>
+                <input name="comment" className="input" placeholder="Anything we should improve? (optional)" />
+                <button className="btn-secondary btn-sm">Send feedback</button>
+              </form>
+            )}
             {deal.status === "COMPLETED" && <Link href={`/app/deals/new?to=${other.id}`} className="btn-secondary btn-sm">Rebook {other.displayName}</Link>}
             {["DECLINED", "CANCELLED"].includes(deal.status) && <p className="text-sm text-muted">{deal.cancelledReason ?? "This deal is closed."}</p>}
           </section>
@@ -217,16 +230,16 @@ export default async function DealRoom({ params, searchParams }: { params: Promi
                 <div className="max-h-[28rem] space-y-3 overflow-y-auto">
                   {deal.conversation.messages.map((m) => (
                     <div key={m.id} className={`max-w-[85%] rounded-2xl px-4 py-2 text-sm ${m.senderProfileId === me ? "ms-auto bg-ink text-paper" : "bg-paper"}`}>
-                      <div className="whitespace-pre-line">{m.flaggedSpam && m.senderProfileId !== me ? <span className="italic text-muted">Message held for review</span> : m.body}</div>
+                      <div className="whitespace-pre-line">{m.flaggedSpam && m.senderProfileId !== me ? <span className="italic text-muted">Message held for review</span> : m.body}{m.attachmentKey && !(m.flaggedSpam && m.senderProfileId !== me) && <a href={`/api/attachments/${m.id}`} target="_blank" rel="noopener" className="mt-1 block underline">📎 {m.attachmentName ?? "Attachment"}</a>}</div>
                       <div className={`mt-1 text-[11px] ${m.senderProfileId === me ? "text-paper/60" : "text-muted"}`}>{formatDateTime(m.createdAt, user.timezone)}</div>
                     </div>
                   ))}
                   {!deal.conversation.messages.length && <p className="text-sm text-muted">No messages yet.</p>}
                 </div>
-                <form action={sendMessage} className="mt-4 flex gap-2">
+                <form action={sendMessage} encType="multipart/form-data" className="mt-4 flex flex-wrap gap-2">
                   <input type="hidden" name="conversationId" value={deal.conversation.id} /><input type="hidden" name="back" value={`/app/deals/${deal.id}`} />
                   <textarea name="body" className="input !min-h-[44px] flex-1" rows={2} placeholder="Write a message…" required />
-                  <button className="btn-primary self-end">Send</button>
+                  <input name="attachment" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" aria-label="Attach a file" className="w-full text-xs text-muted" /><button className="btn-primary self-end">Send</button>
                 </form>
               </>
             ) : <p className="text-sm text-muted">No conversation.</p>}
@@ -246,7 +259,7 @@ export default async function DealRoom({ params, searchParams }: { params: Promi
                   ))}
                 </div>
               )}
-              <form action={addTrackingLink} className="grid gap-2 sm:grid-cols-4">
+              <form action={addTrackingLink} className="grid grid-cols-1 gap-2 sm:grid-cols-4">
                 <input type="hidden" name="dealId" value={deal.id} />
                 <input name="destination" className="input sm:col-span-2" placeholder="Landing page URL" defaultValue={deal.campaign?.landingUrl ?? ""} required />
                 <input name="label" className="input" placeholder="Label" />
@@ -270,7 +283,7 @@ export default async function DealRoom({ params, searchParams }: { params: Promi
                   <p className="text-sm">{leads > 0 && <>Cost per lead: <span className="text-ink">{formatAed(Math.round(price / leads))}</span>. </>}{conv > 0 && <>Cost per acquisition: <span className="text-ink">{formatAed(Math.round(price / conv))}</span>. </>}<span className="text-xs text-muted">Based on reported figures above.</span></p>
                 ) : null;
               })()}
-              <form action={recordMetric} className="grid gap-2 sm:grid-cols-4">
+              <form action={recordMetric} className="grid grid-cols-1 gap-2 sm:grid-cols-4">
                 <input type="hidden" name="dealId" value={deal.id} />
                 <select name="key" className="input"><option value="impressions">Impressions</option><option value="reach">Reach</option><option value="views">Views</option><option value="downloads">Downloads</option><option value="engagements">Engagements</option><option value="link_clicks">Link clicks (platform analytics)</option><option value="coupon_redemptions">Coupon redemptions</option><option value="leads">Leads</option><option value="conversions">Conversions</option><option value="revenue_aed">Revenue (AED)</option></select>
                 <input name="value" className="input" placeholder="Value" inputMode="decimal" required />
@@ -286,6 +299,7 @@ export default async function DealRoom({ params, searchParams }: { params: Promi
             <section className="card-pad space-y-2 text-sm">
               <div className="flex items-center justify-between"><h2 className="h3">{agreed ? "Agreed terms" : "Latest proposal"}</h2>{!agreed && <span className="text-xs text-muted">by {nameOf(current.authorProfileId)}</span>}</div>
               <div className="font-serif text-2xl text-ink">{current.priceFils ? formatAed(current.priceFils) : "No fee"}</div>
+              {hint && <div className="rounded-lg bg-accent-soft p-2 text-xs text-ink"><span className="font-medium">Pricing context:</span> {hint} <span className="text-muted">Based on asking prices for {deal.offering ? OFFERING_KINDS[deal.offering.kind]?.label : "this format"}; not a guarantee of results.</span></div>}
               {current.priceFils > 0 && <div className="text-xs text-muted">Paid by {nameOf(current.payerProfileId)}</div>}
               {fees && payee === me && <div className="rounded-lg bg-paper p-2 text-xs">You receive {formatAed(fees.payeeNetFils)} after the {fees.commissionPct}% platform fee{fees.vatOnFeeFils ? ` and ${vat.ratePct}% VAT on the fee` : ""}.</div>}
               <ul className="space-y-1">{(current.deliverables as Deliv[]).map((d, i) => <li key={i}>— {d.title}{d.dueDate ? <span className="text-muted"> · {formatDate(new Date(d.dueDate))}</span> : null}</li>)}</ul>

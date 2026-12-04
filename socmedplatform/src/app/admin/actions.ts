@@ -190,7 +190,7 @@ export async function saveLimits(fd: FormData) {
   const admin = await requireAdmin();
   await setConfig("freeTier", { activeCampaigns: int(fd, "activeCampaigns") ?? 1, monthlyInvites: int(fd, "monthlyInvites") ?? 10, monthlyApplications: int(fd, "monthlyApplications") ?? 10 }, admin.id);
   await setConfig("prohibitedCategories", list(fd, "prohibited"), admin.id);
-  await setConfig("features", { aiAssist: bool(fd, "aiAssist"), featuredListings: bool(fd, "featuredListings"), whatsapp: false, subscriptionsCheckout: false }, admin.id);
+  await setConfig("features", { aiAssist: bool(fd, "aiAssist"), featuredListings: bool(fd, "featuredListings"), whatsapp: bool(fd, "whatsapp"), subscriptionsCheckout: bool(fd, "subscriptionsCheckout") }, admin.id);
   await setConfig("reviews", { revealAfterDays: int(fd, "revealAfterDays") ?? 14 }, admin.id);
   await audit(admin.id, "config.limits");
   back("/admin/config", "Saved");
@@ -202,7 +202,7 @@ export async function savePlan(fd: FormData) {
   if (!code) redirect("/admin/config?err=Plan+code+required");
   const data = {
     name: str(fd, "name", 60), audience: str(fd, "audience", 20) || "ALL", tagline: optStr(fd, "tagline", 160),
-    priceMonthlyFils: parseAedToFils(fd.get("priceMonthly")) ?? 0, priceYearlyFils: parseAedToFils(fd.get("priceYearly")) ?? 0,
+    priceMonthlyFils: parseAedToFils(fd.get("priceMonthly")) ?? 0, priceYearlyFils: parseAedToFils(fd.get("priceYearly")) ?? 0, stripePriceMonthly: optStr(fd, "stripePriceMonthly", 80), stripePriceYearly: optStr(fd, "stripePriceYearly", 80),
     features: str(fd, "features", 3000).split("\n").map((s) => s.trim()).filter(Boolean), limits: {}, isActive: bool(fd, "isActive"), sort: int(fd, "sort") ?? 0,
   };
   await db.plan.upsert({ where: { code }, create: { code, ...data }, update: data });
@@ -252,4 +252,22 @@ export async function markContactHandled(fd: FormData) {
   await requireAdmin(["MODERATOR"]);
   await db.contactMessage.update({ where: { id: str(fd, "id") }, data: { handled: true } });
   back("/admin/content", "Marked handled");
+}
+
+export async function saveRedirect(fd: FormData) {
+  const admin = await requireAdmin();
+  const from = "/" + str(fd, "from", 200).replace(/^\/+/, "").replace(/\/+$/, "").toLowerCase();
+  const to = str(fd, "to", 300);
+  if (from === "/" || !to.startsWith("/") || to.startsWith("//") || from === to) redirect("/admin/content?err=Use+site-relative+paths+that+differ,+e.g.+/old-page+%E2%86%92+/new-page");
+  if (/^\/(app|admin|api|pay|_next)(\/|$)/.test(from)) redirect("/admin/content?err=You+can%27t+redirect+application+paths");
+  await db.redirect.upsert({ where: { fromPath: from }, create: { fromPath: from, toPath: to, permanent: bool(fd, "permanent") }, update: { toPath: to, permanent: bool(fd, "permanent") } });
+  await audit(admin.id, "redirect.save", { type: "Redirect", id: from }, { to });
+  back("/admin/content", "Redirect saved");
+}
+
+export async function deleteRedirect(fd: FormData) {
+  const admin = await requireAdmin();
+  await db.redirect.delete({ where: { id: str(fd, "id") } }).catch(() => {});
+  await audit(admin.id, "redirect.delete", { type: "Redirect", id: str(fd, "id") });
+  back("/admin/content", "Redirect removed");
 }

@@ -22,7 +22,7 @@ export default async function Opportunities() {
     <div>
       <PageHeader title="Opportunities" sub="Open campaigns ranked by how well you fit each brief." />
       {ranked.length ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {ranked.map(({ c, s }) => (
             <div key={c.id} className="relative">
               <CampaignCard c={c} />
@@ -34,7 +34,7 @@ export default async function Opportunities() {
       {podcasts.length > 0 && (
         <section className="mt-10">
           <h2 className="h3 mb-3">Podcasts booking guests</h2>
-          <ul className="grid gap-2 sm:grid-cols-2">{podcasts.map((p) => <li key={p.id} className="card p-4"><Link href={`/p/${p.slug}`} className="link font-medium">{p.displayName}</Link><div className="text-xs text-muted">{p.headline}</div></li>)}</ul>
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">{podcasts.map((p) => <li key={p.id} className="card p-4"><Link href={`/p/${p.slug}`} className="link font-medium">{p.displayName}</Link><div className="text-xs text-muted">{p.headline}</div></li>)}</ul>
         </section>
       )}
     </div>

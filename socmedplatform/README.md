@@ -23,9 +23,13 @@ npm run dev                   # http://localhost:3107
 
 ## Tests
 ```bash
-npm test                       # 26 unit tests
+npm test                       # 48 unit + integration tests
 npm run build && npm start     # then, with ALLOW_SANDBOX_PAYMENTS=1 in .env:
-npm run test:e2e               # 21-step end-to-end business flow
+npm run test:e2e               # 21-step core business flow
+npm run test:e2e2              # 17-step test of the newer features + accessibility
+npm run test:perf              # mobile slow-network test
+npm run test:load              # concurrency test
+npm run doctor                 # checks your configuration
 ```
 
 ## What's inside
@@ -33,5 +37,12 @@ Discovery with explainable match scores · campaign wizard with compliance revie
 
 See [`docs/`](docs/README.md) for research, business model, PRD, architecture, security, testing, deployment and launch plan.
 
+## Added in the completion pass
+Two-step login (TOTP + backup codes, enforceable for admins) · Google sign-in · YouTube channel verification (API-verified audience data) · S3/R2 storage + ClamAV scanning · SMTP email · Stripe Billing subscriptions · WhatsApp (opt-in, verified phone) and web-push alerts · website-ownership verification (SSRF-hardened) · media-kit generator · free calculators · marketplace price ranges & negotiation hints (real data only) · consented enquiry form · message attachments · agency/white-label reports + CSV · NPS · redirect manager · consent-gated analytics · Arabic RTL dashboard shell · retention jobs · `npm run doctor`, Dockerfile, production compose, CI.
+
+## Hosting
+Need to put this on a website? Read [docs/10-hosting-guide.md](docs/10-hosting-guide.md). It runs on Node.js + PostgreSQL, not on PHP-only shared hosting.
+
 ## Honest limitations
-Legal pages and the agreement template are drafts for UAE counsel review · social-platform API verification isn't connected (metrics are labelled self-reported) · subscriptions are activated manually · file storage driver is local-disk (swap for S3/R2 before multi-instance) · Arabic covers navigation and marketing copy, not every app screen.
+See [docs/11-completion-status.md](docs/11-completion-status.md) for the full list. In short:
+legal pages and the agreement template are drafts for UAE counsel review · only YouTube is API-verified (Instagram/TikTok/LinkedIn need app review) · live Stripe, Google, WhatsApp and push need your credentials · Arabic covers the public site and dashboard shell, not every form · creator payouts are paid manually by finance until a payout rail is confirmed.

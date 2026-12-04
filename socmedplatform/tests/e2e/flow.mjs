@@ -214,7 +214,7 @@ try {
 
   await step("mobile viewport renders home and discovery without horizontal scroll", async () => {
     const m = await (await browser.newContext({ viewport: { width: 375, height: 800 } })).newPage();
-    for (const path of ["/", "/discover/podcasts", "/p/the-gulf-money-show-demo", "/pricing"]) {
+    for (const path of ["/", "/discover/podcasts", "/discover/influencers", "/discover/guests", "/campaigns", "/p/the-gulf-money-show-demo", "/p/omar-drives-demo", "/pricing", "/tools", "/faq", "/login"]) {
       await m.goto(`${BASE}${path}`);
       const overflow = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       assert.ok(overflow <= 1, `${path} overflows by ${overflow}px`);

@@ -71,5 +71,40 @@ export async function runJobs(now = new Date()) {
     if (!sent) await notifyUser(p.ownerUserId, "account", { title: `Finish your profile: ${p.displayName}`, body: "Published, complete profiles are the ones that get matched. It takes about 5 minutes.", link: `/app/profiles/${p.id}/edit` });
   }
   out.draftNudges = drafts.length;
+
+  // 8) Retention interventions — helpful, never urgent-sounding, each sent at most once.
+  const once = async (userId: string, title: string, link: string) => !(await db.notification.findFirst({ where: { userId, title, link } }));
+  //  a) Open campaigns with no proposals after a week → offer assisted matchmaking.
+  const quiet = await db.campaign.findMany({ where: { status: "OPEN", createdAt: { lte: new Date(now.getTime() - 7 * 86400_000) }, deals: { none: {} } }, include: { brand: { select: { ownerUserId: true } } }, take: 200 });
+  for (const c of quiet) if (await once(c.brand.ownerUserId, `No proposals yet for “${c.name}”`, `/app/campaigns/${c.id}`)) await notifyUser(c.brand.ownerUserId, "opportunities", { title: `No proposals yet for “${c.name}”`, body: "Review the recommended creators on the campaign page, or ask us for assisted matchmaking.", link: `/app/campaigns/${c.id}` });
+  out.quietCampaigns = quiet.length;
+  //  b) Recurring-campaign partners completed 60+ days ago → suggest rebooking.
+  const rebook = await db.deal.findMany({ where: { status: "COMPLETED", completedAt: { lte: new Date(now.getTime() - 60 * 86400_000), gte: new Date(now.getTime() - 120 * 86400_000) }, campaign: { recurring: true } }, include: { initiator: { select: { ownerUserId: true } }, recipient: { select: { displayName: true, id: true } } }, take: 200 });
+  for (const d of rebook) if (await once(d.initiator.ownerUserId, `Rebook ${d.recipient.displayName}?`, `/app/deals/new?to=${d.recipient.id}`)) await notifyUser(d.initiator.ownerUserId, "opportunities", { title: `Rebook ${d.recipient.displayName}?`, body: "Your recurring campaign with them finished two months ago.", link: `/app/deals/new?to=${d.recipient.id}` });
+  out.rebookSuggestions = rebook.length;
+  //  c) Published creators with no activity for 30 days and no deals → point to the likely gaps (once).
+  const idle = await db.profile.findMany({ where: { status: "PUBLISHED", type: { in: ["PODCAST", "INFLUENCER", "GUEST"] }, isDemo: false, createdAt: { lte: new Date(now.getTime() - 30 * 86400_000) }, dealsReceived: { none: {} }, dealsInitiated: { none: {} } }, take: 200 });
+  for (const p of idle) if (await once(p.ownerUserId, `Get more enquiries for ${p.displayName}`, `/app/profiles/${p.id}/edit`)) await notifyUser(p.ownerUserId, "account", { title: `Get more enquiries for ${p.displayName}`, body: p.completeness < 80 ? "Profiles with audience data, packages and a verified channel get found more. Here's what's missing." : "Try applying to open campaigns that fit you.", link: p.completeness < 80 ? `/app/profiles/${p.id}/edit` : "/app/opportunities" });
+  out.idleProfiles = idle.length;
+  //  d) Monthly performance summary on the 1st (UAE time), once per month.
+  const uaeDay = new Date(now.getTime() + 4 * 3600_000).getUTCDate();
+  if (uaeDay === 1) {
+    const since = new Date(now.getTime() - 31 * 86400_000);
+    const actives = await db.profile.findMany({ where: { status: "PUBLISHED", isDemo: false }, select: { id: true, displayName: true, ownerUserId: true }, take: 2000 });
+    const ym = now.toISOString().slice(0, 7);
+    let sent = 0;
+    for (const p of actives) {
+      if (!(await once(p.ownerUserId, `Your ${ym} summary: ${p.displayName}`, "/app/analytics"))) continue;
+      const [views, deals, done] = await Promise.all([
+        db.analyticsEvent.count({ where: { name: "profile_view", createdAt: { gte: since }, props: { path: ["profileId"], equals: p.id } } }),
+        db.deal.count({ where: { OR: [{ initiatorProfileId: p.id }, { recipientProfileId: p.id }], createdAt: { gte: since } } }),
+        db.deal.count({ where: { OR: [{ initiatorProfileId: p.id }, { recipientProfileId: p.id }], status: "COMPLETED", completedAt: { gte: since } } }),
+      ]);
+      if (views + deals + done === 0) continue;
+      await notifyUser(p.ownerUserId, "opportunities", { title: `Your ${ym} summary: ${p.displayName}`, body: `${views} profile views · ${deals} new deals · ${done} completed. Details on your Performance page.`, link: "/app/analytics" });
+      sent++;
+    }
+    out.monthlySummaries = sent;
+  }
   return out;
 }

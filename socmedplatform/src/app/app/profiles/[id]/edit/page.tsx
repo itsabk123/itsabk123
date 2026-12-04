@@ -10,9 +10,10 @@ import { CAMPAIGN_OBJECTIVES, CONTENT_FORMATS, EMIRATES, GUEST_APPEARANCE_TYPES,
 import { formatAed, formatNumber, toAed } from "@/lib/money";
 import { WEEKDAYS, formatDate, minutesToHHMM } from "@/lib/time";
 import { DraftButton } from "@/components/draft-button";
+import { priceStats } from "@/lib/market";
 import {
   addAvailability, addMetric, addOffering, addSocialAccount, deleteProfile, removeAvailability, removeMetric,
-  removeSocialAccount, setAudience, setPublished, toggleOffering, updateProfile, uploadDocument,
+  removeSocialAccount, setAudience, setPublished, toggleOffering, updateProfile, uploadDocument, uploadProfileImage, startWebsiteVerification, checkWebsiteVerification,
 } from "../../actions";
 
 const langLabels = Object.fromEntries(LANGUAGES.map((l) => [l.code, l.label]));
@@ -30,6 +31,7 @@ export default async function EditProfile({ params, searchParams }: { params: Pr
   const done = items.filter((i) => i.done).length;
   const links = (p.links ?? {}) as Record<string, string>;
   const kinds = Object.entries(OFFERING_KINDS).filter(([, k]) => p.type === "BRAND" || p.type === "AGENCY" ? false : (k.for as string[]).includes(p.type));
+  const ranges = await Promise.all(kinds.map(async ([k]) => [k, await priceStats(k, p.emirate)] as const));
   const permit = p.type === "INFLUENCER" ? permitState(p.influencer?.advertiserPermitNo, p.influencer?.permitExpiresAt) : null;
   const t = (name: string, label: string, value?: string | number | null, opts: { type?: string; placeholder?: string; hint?: string } = {}) => (
     <div>
@@ -63,11 +65,18 @@ export default async function EditProfile({ params, searchParams }: { params: Pr
         <p className="hint mt-3">You can explore now. A published profile with these basics is needed to apply to campaigns or accept bookings.</p>
       </div>
 
+      <form action={uploadProfileImage} encType="multipart/form-data" className="card-pad mb-8 flex flex-wrap items-end gap-3">
+        <input type="hidden" name="id" value={p.id} />
+        <div className="min-w-0 flex-1"><label className="label" htmlFor="imgfile">Upload profile image or cover</label><input id="imgfile" name="file" type="file" accept="image/png,image/jpeg,image/webp" className="input" required /><p className="hint">PNG, JPG or WEBP, max 2 MB. Square images work best for profile photos.</p></div>
+        <select name="field" className="input !w-40" aria-label="Image type"><option value="avatar">Profile image</option><option value="cover">Cover image</option></select>
+        <button className="btn-secondary">Upload</button>
+      </form>
+
       <form action={updateProfile} className="space-y-8">
         <input type="hidden" name="id" value={p.id} />
         <section className="card-pad space-y-4">
           <h2 className="h3">Basics</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {t("displayName", p.type === "PODCAST" ? "Podcast title" : "Display name", p.displayName)}
             {t("slug", "Profile URL", p.slug, { hint: "Letters, numbers and dashes" })}
           </div>
@@ -77,7 +86,7 @@ export default async function EditProfile({ params, searchParams }: { params: Pr
             <textarea id="bio" name="bio" defaultValue={p.bio ?? ""} className="input" rows={6} />
             <div className="mt-2"><DraftButton kind="bio" profileId={p.id} target="bio" /></div>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {t("avatarUrl", "Profile image URL", p.avatarUrl, { placeholder: "https://…", hint: "Square image, at least 400px" })}
             {t("coverUrl", "Cover image URL", p.coverUrl, { placeholder: "https://…" })}
           </div>
@@ -85,13 +94,13 @@ export default async function EditProfile({ params, searchParams }: { params: Pr
 
         <section className="card-pad space-y-4">
           <h2 className="h3">Location, language & focus</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div><label className="label" htmlFor="emirate">Emirate</label><Select name="emirate" options={EMIRATES} value={p.emirate} /></div>
             {t("city", "City / area", p.city, { placeholder: "e.g. Business Bay" })}
           </div>
           <div><span className="label">Also serve</span><Checks name="serviceAreas" options={[...EMIRATES, "All UAE", "GCC"]} selected={p.serviceAreas} /></div>
           <div><span className="label">Languages</span><Checks name="languages" options={LANGUAGES.map((l) => l.code)} labels={langLabels} selected={p.languages} /></div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div><label className="label" htmlFor="industry">Industry</label><Select name="industry" options={INDUSTRIES} value={p.industry} /></div>
             {csv("niches", "Niches", p.niches, "e.g. Proptech, Personal finance, Halal food")}
           </div>
@@ -101,14 +110,14 @@ export default async function EditProfile({ params, searchParams }: { params: Pr
         {p.type === "BRAND" && p.brand && (
           <section className="card-pad space-y-4">
             <h2 className="h3">Business & marketing</h2>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div><label className="label" htmlFor="companySize">Company size</label><Select name="companySize" options={["1-10", "11-50", "51-200", "201-1000", "1000+"]} value={p.brand.companySize} /></div>
               <div><label className="label" htmlFor="audienceType">Sells to</label><Select name="audienceType" options={["B2B", "B2C", "BOTH"]} labels={{ BOTH: "B2B & B2C" }} value={p.brand.audienceType} /></div>
               {t("website", "Website", p.website)}
             </div>
             <div><span className="label">Target emirates</span><Checks name="targetGeographies" options={EMIRATES} selected={p.brand.targetGeographies} /></div>
             {t("targetAudience", "Target audience", p.brand.targetAudience, { placeholder: "e.g. Expat professionals 25–44 considering first property purchase" })}
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {t("budgetMin", "Typical budget from (AED)", p.brand.budgetMinFils ? toAed(p.brand.budgetMinFils) : "", { type: "number" })}
               {t("budgetMax", "Typical budget up to (AED)", p.brand.budgetMaxFils ? toAed(p.brand.budgetMaxFils) : "", { type: "number" })}
             </div>
@@ -121,7 +130,7 @@ export default async function EditProfile({ params, searchParams }: { params: Pr
         {p.type === "PODCAST" && p.podcast && (
           <section className="card-pad space-y-4">
             <h2 className="h3">Show details</h2>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               {t("hostNames", "Host(s)", p.podcast.hostNames)}
               {t("productionCompany", "Production company", p.podcast.productionCompany)}
               <div><label className="label" htmlFor="format">Format</label><Select name="format" options={["AUDIO", "VIDEO", "BOTH"]} labels={{ AUDIO: "Audio", VIDEO: "Video", BOTH: "Audio + video" }} value={p.podcast.format} /></div>
@@ -129,7 +138,7 @@ export default async function EditProfile({ params, searchParams }: { params: Pr
               {t("avgDurationMin", "Avg. episode length (min)", p.podcast.avgDurationMin, { type: "number" })}
               {t("episodeCount", "Episodes published", p.podcast.episodeCount, { type: "number" })}
             </div>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               {t("spotifyUrl", "Spotify URL", p.podcast.spotifyUrl)}
               {t("appleUrl", "Apple Podcasts URL", p.podcast.appleUrl)}
               {t("youtubeUrl", "YouTube URL", p.podcast.youtubeUrl)}
@@ -145,7 +154,7 @@ export default async function EditProfile({ params, searchParams }: { params: Pr
         {p.type === "GUEST" && p.guest && (
           <section className="card-pad space-y-4">
             <h2 className="h3">Expertise & appearances</h2>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               {t("professionalTitle", "Professional title", p.guest.professionalTitle)}
               {t("company", "Company", p.guest.company)}
               <div><label className="label" htmlFor="seniority">Seniority</label><Select name="seniority" options={["Founder", "C-level", "Director", "Manager", "Specialist", "Academic", "Creator"]} value={p.guest.seniority} /></div>
@@ -159,7 +168,7 @@ export default async function EditProfile({ params, searchParams }: { params: Pr
               <label className="flex items-center gap-2"><input type="checkbox" name="virtualAvailable" defaultChecked={p.guest.virtualAvailable} /> Remote recording OK</label>
               <label className="flex items-center gap-2"><input type="checkbox" name="willingToTravel" defaultChecked={p.guest.willingToTravel} /> Willing to travel</label>
             </div>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               {t("linkedinUrl", "LinkedIn", p.guest.linkedinUrl)}
               {t("introVideoUrl", "Intro video URL", p.guest.introVideoUrl)}
               {t("mediaKitUrl", "Media kit URL", p.guest.mediaKitUrl)}
@@ -176,7 +185,7 @@ export default async function EditProfile({ params, searchParams }: { params: Pr
             <div><span className="label">Content formats</span><Checks name="contentFormats" options={CONTENT_FORMATS} selected={p.influencer.contentFormats} /></div>
             {csv("preferredCategories", "Preferred campaign categories", p.influencer.preferredCategories)}
             {csv("brandExclusions", "Brands or categories I won't work with", p.influencer.brandExclusions)}
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               {t("advertiserPermitNo", "UAE advertiser permit no.", p.influencer.advertiserPermitNo, { hint: "If you hold one. Upload proof under Verification." })}
               {t("permitExpiresAt", "Permit expiry", p.influencer.permitExpiresAt?.toISOString().slice(0, 10), { type: "date" })}
               {t("mediaKitUrl", "Media kit URL", p.influencer.mediaKitUrl)}
@@ -198,10 +207,10 @@ export default async function EditProfile({ params, searchParams }: { params: Pr
 
         <section className="card-pad space-y-4">
           <h2 className="h3">Links & contact</h2>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             {["instagram", "tiktok", "youtube", "linkedin", "x", "facebook", "snapchat"].map((k) => t(`link_${k}`, k[0].toUpperCase() + k.slice(1), links[k]))}
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">{t("contactEmail", "Business contact email", p.contactEmail, { type: "email" })}</div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{t("contactEmail", "Business contact email", p.contactEmail, { type: "email" })}</div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="showContact" defaultChecked={p.showContact} /> Show business email to signed-in members</label>
         </section>
 
@@ -221,6 +230,12 @@ export default async function EditProfile({ params, searchParams }: { params: Pr
         <section id="audience" className="mt-10 space-y-4">
           <h2 className="h2">Audience & metrics</h2>
           <p className="text-sm text-muted">Figures you enter are shown as <SourceTag source="CREATOR_REPORTED" />. Verified badges are added only after an API connection or a manual review of evidence you upload.</p>
+          {(p.type === "PODCAST" || p.type === "INFLUENCER" || p.type === "GUEST") && (
+            <div className="card-pad flex flex-wrap items-center justify-between gap-3 text-sm">
+              <div><div className="h3">Verify your YouTube channel</div><p className="text-muted">Sign in with the Google account that owns the channel. We read its subscriber and view counts once and mark them as <SourceTag source="API_VERIFIED" />. We never post or keep access.</p></div>
+              <a href={`/api/connect/youtube?profile=${p.id}`} className="btn-secondary btn-sm">Connect YouTube</a>
+            </div>
+          )}
           <div className="card overflow-x-auto">
             <table className="table">
               <thead><tr><th>Channel</th><th>Followers</th><th>Avg. views</th><th>Engagement</th><th>Source</th><th /></tr></thead>
@@ -270,7 +285,7 @@ export default async function EditProfile({ params, searchParams }: { params: Pr
             </>
           )}
 
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {(["GEO", "AGE", "INTEREST"] as const).map((dim) => (
               <form key={dim} action={setAudience} className="card-pad space-y-2">
                 <input type="hidden" name="id" value={p.id} /><input type="hidden" name="dimension" value={dim} />
@@ -287,7 +302,7 @@ export default async function EditProfile({ params, searchParams }: { params: Pr
       {kinds.length > 0 && (
         <section id="offerings" className="mt-10 space-y-4">
           <h2 className="h2">{p.type === "PODCAST" ? "Sponsorship packages" : p.type === "GUEST" ? "Appearance options" : "Services & rates"}</h2>
-          <div className="grid gap-2">
+          <div className="grid grid-cols-1 gap-2">
             {p.offerings.map((o) => (
               <div key={o.id} className={`card flex flex-wrap items-center gap-3 p-4 ${o.isActive ? "" : "opacity-60"}`}>
                 <div className="min-w-0 flex-1"><div className="font-medium text-ink">{o.title}</div><div className="text-sm text-muted">{OFFERING_KINDS[o.kind]?.label} · {o.priceType === "FREE" ? "Free" : o.priceType === "ON_REQUEST" ? "On request" : formatAed(o.priceFils)}{o.inventoryTotal !== null ? ` · ${o.inventoryUsed}/${o.inventoryTotal} booked` : ""}{o.bookable ? " · bookable slot" : ""}</div></div>
@@ -306,6 +321,10 @@ export default async function EditProfile({ params, searchParams }: { params: Pr
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="bookable" /> Requires a time slot (uses availability)</label>
             <input name="durationMin" className="input" placeholder="Slot length (min)" inputMode="numeric" />
             <textarea name="description" className="input sm:col-span-2" placeholder="What's included" rows={3} />
+            {ranges.some(([, r]) => r) && (
+              <details className="text-xs text-muted sm:col-span-2"><summary className="cursor-pointer">Listed price ranges on the marketplace (asking prices)</summary>
+                <ul className="mt-1 space-y-0.5">{ranges.filter(([, r]) => r).map(([k, r]) => <li key={k}>{OFFERING_KINDS[k]?.label}: {formatAed(r!.min)} – {formatAed(r!.max)}, median {formatAed(r!.median)} ({r!.n} listings)</li>)}</ul></details>
+            )}
             <div><button className="btn-secondary">Add package</button></div>
           </form>
         </section>
@@ -335,7 +354,21 @@ export default async function EditProfile({ params, searchParams }: { params: Pr
         <h2 className="h2">Verification</h2>
         <p className="text-sm text-muted">Upload a trade licence, advertiser permit, podcast ownership proof or analytics screenshots. Files are private and reviewed by our team. PDF, PNG, JPG or WEBP, max 5 MB.</p>
         {p.verifiedAt && <p className="badge-ok">Verified {formatDate(p.verifiedAt)}</p>}
-        <div className="grid gap-2">
+        <div className="card-pad space-y-2 text-sm">
+          <div className="h3">Website ownership {p.websiteVerifiedAt && <span className="badge-ok ms-2">Verified {formatDate(p.websiteVerifiedAt)}</span>}</div>
+          {p.website ? (
+            <>
+              {p.websiteVerifyToken ? (
+                <>
+                  <p className="text-muted">Add <em>either</em> a file at <code>{new URL(p.website).origin}/.well-known/majlis-verify.txt</code> containing the token, <em>or</em> this tag in your home page's <code>&lt;head&gt;</code>:</p>
+                  <code className="block break-all rounded-lg bg-paper p-2 text-xs">{`<meta name="majlis-verify" content="${p.websiteVerifyToken}">`}</code>
+                  <form action={checkWebsiteVerification}><input type="hidden" name="id" value={p.id} /><button className="btn-secondary btn-sm">Check now</button></form>
+                </>
+              ) : <form action={startWebsiteVerification}><input type="hidden" name="id" value={p.id} /><button className="btn-secondary btn-sm">Start website verification</button></form>}
+            </>
+          ) : <p className="text-muted">Add and save your website above to verify it.</p>}
+        </div>
+        <div className="grid grid-cols-1 gap-2">
           {p.documents.map((d) => (
             <div key={d.id} className="card flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
               <span>{d.kind.replaceAll("_", " ").toLowerCase()} · {d.fileName}{d.expiresAt ? ` · expires ${formatDate(d.expiresAt)}` : ""}</span>

@@ -44,9 +44,17 @@ model User {
   referredBy      User?         @relation("Referrals", fields: [referredById], references: [id])
   referred        User[]        @relation("Referrals")
   marketingOptIn  Boolean       @default(false)
+  totpSecret      String?
+  totpEnabledAt   DateTime?
+  totpBackupHashes String[]
+  googleSub       String?       @unique
+  whatsappOptIn   Boolean       @default(false)
+  stripeCustomerId String?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
   lastActiveAt    DateTime      @default(now())
+  pushSubscriptions PushSubscription[]
+  npsResponses    NpsResponse[]
 
   sessions        Session[]
   tokens          AuthToken[]
@@ -84,6 +92,7 @@ enum AuthTokenType {
   VERIFY_EMAIL
   RESET_PASSWORD
   ORG_INVITE
+  PHONE_VERIFY
 }
 
 model AuthToken {
@@ -199,6 +208,8 @@ model Profile {
   visibility     Visibility    @default(PUBLIC)
   indexable      Boolean       @default(true)
   verifiedAt     DateTime?
+  websiteVerifiedAt DateTime?
+  websiteVerifyToken String?
   featuredUntil  DateTime?
   priceFromFils  Int?
   completeness   Int           @default(0)
@@ -234,6 +245,7 @@ model Profile {
   crmAppearsIn   CrmContact[]  @relation("CrmContact")
   savedBy        SavedProfile[]
   fraudFlags     FraudFlag[]
+  enquiries      Enquiry[]
   blocksMade     Block[]       @relation("Blocker")
   blocksReceived Block[]       @relation("Blocked")
   bookingsProvided Booking[]   @relation("BookingProvider")
@@ -337,6 +349,7 @@ model SocialAccount {
   platform       String       // INSTAGRAM, TIKTOK, YOUTUBE, LINKEDIN, SNAPCHAT, X, FACEBOOK, SPOTIFY, APPLE_PODCASTS, BLOG
   handle         String
   url            String?
+  externalId     String?      // e.g. YouTube channel id once ownership is proven via OAuth
   followers      Int?
   avgViews       Int?
   avgReach       Int?
@@ -706,7 +719,9 @@ model Message {
   senderProfileId String
   senderUserId    String
   body            String
-  attachmentUrl   String?
+  attachmentUrl   String?   // legacy external link
+  attachmentKey   String?   // private storage key; served via /api/attachments/[id] to participants only
+  attachmentName  String?
   flaggedSpam     Boolean      @default(false)
   createdAt       DateTime     @default(now())
 
@@ -896,6 +911,8 @@ model Plan {
   tagline          String?
   priceMonthlyFils Int      @default(0)
   priceYearlyFils  Int      @default(0)
+  stripePriceMonthly String?
+  stripePriceYearly  String?
   features         String[]
   limits           Json     // {activeCampaigns, monthlyInvites, monthlyApplications, teamSeats, aiMatching}
   isActive         Boolean  @default(true)
@@ -1211,4 +1228,52 @@ model TaxonomyTerm {
   active Boolean @default(true)
 
   @@unique([kind, slug])
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+}
+
+/// Consented contact requests sent to a profile owner from their public page.
+model Enquiry {
+  id        String   @id @default(cuid())
+  profileId String
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  name      String
+  email     String
+  company   String?
+  message   String
+  consent   Boolean  @default(false)
+  status    String   @default("NEW") // NEW | READ | CLOSED
+  createdAt DateTime @default(now())
+
+  @@index([profileId, status])
+}
+
+model NpsResponse {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dealId    String?
+  score     Int      // 0-10
+  comment   String?
+  createdAt DateTime @default(now())
+
+  @@unique([userId, dealId])
+  @@index([createdAt])
+}
+
+model Redirect {
+  id        String   @id @default(cuid())
+  fromPath  String   @unique
+  toPath    String
+  permanent Boolean  @default(true)
+  hits      Int      @default(0)
+  createdAt DateTime @default(now())
 }

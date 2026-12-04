@@ -33,7 +33,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ slug:
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
       <nav className="mb-6 text-xs text-muted"><Link href="/campaigns" className="no-underline">Campaigns</Link> / {c.name}</nav>
       {c.isDemo && <div className="mb-6 rounded-xl border border-line bg-white px-4 py-3 text-sm text-muted">Demonstration campaign with illustrative data.</div>}
-      <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_320px]">
         <div className="space-y-8">
           <header>
             <Link href={`/p/${c.brand.slug}`} className="flex items-center gap-2 text-sm no-underline"><Avatar src={c.brand.avatarUrl} name={c.brand.displayName} size={28} /> {c.brand.displayName}</Link>

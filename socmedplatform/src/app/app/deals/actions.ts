@@ -426,3 +426,12 @@ export async function recordMetric(fd: FormData) {
   await db.campaignMetric.create({ data: { dealId: deal.id, key, value, source: isApprover ? "ADVERTISER_REPORTED" : "CREATOR_REPORTED", note: optStr(fd, "note", 300), recordedByUserId: user.id } });
   ok(path, "Result logged");
 }
+
+export async function submitNps(fd: FormData) {
+  const { user, deal, path } = await loadParty(str(fd, "dealId"));
+  if (deal.status !== "COMPLETED") fail(path, "Feedback opens after completion.");
+  const score = int(fd, "score");
+  if (score === null || score < 0 || score > 10) fail(path, "Choose a score from 0 to 10.");
+  await db.npsResponse.upsert({ where: { userId_dealId: { userId: user.id, dealId: deal.id } }, create: { userId: user.id, dealId: deal.id, score: score!, comment: optStr(fd, "comment", 1000) }, update: {} });
+  ok(path, "Thanks for the feedback");
+}

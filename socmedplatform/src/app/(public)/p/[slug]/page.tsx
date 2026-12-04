@@ -13,6 +13,8 @@ import { permitState } from "@/lib/compliance";
 import { formatDate, WEEKDAYS, minutesToHHMM } from "@/lib/time";
 import { toggleSave, reportTarget, hideMatch } from "@/app/app/saved/actions";
 import { startConversation } from "@/app/app/messages/actions";
+import { sendEnquiry } from "./enquiry-actions";
+import { Flash } from "@/components/ui";
 
 async function load(slug: string) {
   return db.profile.findUnique({
@@ -43,8 +45,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   };
 }
 
-export default async function ProfilePage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function ProfilePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
   const { slug } = await params;
+  const sp = await searchParams;
   const p = await load(slug);
   const ctx = await getActingContext();
   const isMine = !!ctx?.profiles.some((x) => x.id === p?.id);
@@ -91,7 +94,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ slug: 
       {p.status !== "PUBLISHED" && <div className="mb-6 rounded-xl border border-warn/30 bg-[#FBF1E2] px-4 py-3 text-sm text-warn">Preview — this profile is not published yet. <Link href={`/app/profiles/${p.id}/edit`} className="underline">Edit & publish</Link></div>}
       {p.isDemo && <div className="mb-6 rounded-xl border border-line bg-white px-4 py-3 text-sm text-muted">This is a demonstration profile with illustrative data. It is not a real creator.</div>}
 
-      <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_320px]">
         <div className="min-w-0 space-y-8">
           <header className="flex flex-col gap-5 sm:flex-row sm:items-start">
             <Avatar src={p.avatarUrl} name={p.displayName} size={96} />
@@ -112,7 +115,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ slug: 
           {p.bio && <section><h2 className="h3 mb-2">About</h2><p className="whitespace-pre-line text-charcoal">{p.bio}</p></section>}
 
           {p.type === "PODCAST" && p.podcast && (
-            <section className="grid gap-3 sm:grid-cols-4">
+            <section className="grid grid-cols-1 gap-3 sm:grid-cols-4">
               {[
                 ["Format", p.podcast.format === "BOTH" ? "Audio + video" : p.podcast.format === "VIDEO" ? "Video" : "Audio"],
                 ["Frequency", p.podcast.frequency ?? "—"],
@@ -189,7 +192,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ slug: 
           {p.offerings.length > 0 && (
             <section id="offerings">
               <h2 className="h3 mb-3">{p.type === "BRAND" ? "Programmes" : "Packages & rates"}</h2>
-              <div className="grid gap-3">
+              <div className="grid grid-cols-1 gap-3">
                 {p.offerings.map((o) => {
                   const soldOut = o.inventoryTotal !== null && o.inventoryUsed >= o.inventoryTotal;
                   return (
@@ -222,6 +225,23 @@ export default async function ProfilePage({ params }: { params: Promise<{ slug: 
             <section>
               <h2 className="h3 mb-2">Open campaigns</h2>
               <ul className="space-y-2">{p.campaigns.map((c) => <li key={c.id}><Link href={`/campaigns/${c.slug}`} className="link">{c.name}</Link> <span className="text-sm text-muted">· {c.objective}</span></li>)}</ul>
+            </section>
+          )}
+
+          {!isMine && p.status === "PUBLISHED" && (
+            <section id="enquiry">
+              <h2 className="h3 mb-3">Contact {p.displayName}</h2>
+              <Flash sp={sp} />
+              <form action={sendEnquiry} className="card-pad grid gap-3 sm:grid-cols-2">
+                <input type="hidden" name="slug" value={p.slug} />
+                <input type="text" name="website" className="hidden" tabIndex={-1} autoComplete="off" aria-hidden />
+                <div><label className="label" htmlFor="eq-name">Your name</label><input id="eq-name" name="name" required className="input" defaultValue={ctx?.user.name} /></div>
+                <div><label className="label" htmlFor="eq-email">Email</label><input id="eq-email" name="email" type="email" required className="input" defaultValue={ctx?.user.email} /></div>
+                <div className="sm:col-span-2"><label className="label" htmlFor="eq-company">Company (optional)</label><input id="eq-company" name="company" className="input" /></div>
+                <div className="sm:col-span-2"><label className="label" htmlFor="eq-msg">Message</label><textarea id="eq-msg" name="message" required minLength={10} className="input" rows={4} placeholder="What would you like to discuss?" /></div>
+                <label className="flex items-start gap-2 text-sm sm:col-span-2"><input type="checkbox" name="consent" className="mt-1" required /> I agree that my name, email and message are shared with {p.displayName} so they can reply. See the <Link href="/legal/privacy" className="link">Privacy Policy</Link>.</label>
+                <div className="sm:col-span-2"><button className="btn-secondary">Send enquiry</button></div>
+              </form>
             </section>
           )}
 
@@ -276,10 +296,12 @@ export default async function ProfilePage({ params }: { params: Promise<{ slug: 
           <div className="card-pad space-y-2 text-sm">
             <div className="stat-label">Trust</div>
             <div>{p.verifiedAt ? `✓ Identity/business verified ${formatDate(p.verifiedAt)}` : "Not yet verified"}</div>
+            {p.websiteVerifiedAt && <div>✓ Website ownership verified</div>}
             {p.socialAccounts.some((s) => s.source === "API_VERIFIED") ? <div>✓ Some audience data verified via API</div> : <div className="text-muted">Audience data self-reported</div>}
             {permit && <div className={permit.state === "ok" ? "" : "text-warn"}>{permit.label}{p.influencer?.advertiserPermitNo && permit.state !== "missing" ? <span className="block text-xs text-muted">UAE Media Council permit no. {p.influencer.advertiserPermitNo}</span> : null}</div>}
             <div className="text-muted">Member since {formatDate(p.createdAt)} · active {formatDate(p.lastActiveAt)}</div>
             {p.website && <a href={p.website} rel="nofollow noopener" target="_blank" className="link block">Website</a>}
+            {["PODCAST", "INFLUENCER", "GUEST"].includes(p.type) && <Link href={`/p/${p.slug}/media-kit`} className="link block">Media kit (printable)</Link>}
             {Object.entries(links).filter(([, v]) => v).map(([k, v]) => <a key={k} href={v} rel="nofollow noopener" target="_blank" className="link block capitalize">{k}</a>)}
           </div>
           {ctx?.user && !isMine && (

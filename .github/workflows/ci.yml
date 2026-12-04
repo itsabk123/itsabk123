@@ -1,0 +1,39 @@
+name: CI
+on:
+  push: { branches: [main, "claude/**"] }
+  pull_request:
+defaults: { run: { working-directory: socmedplatform } }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: majlis, POSTGRES_PASSWORD: majlis_local, POSTGRES_DB: majlis }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U majlis" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://majlis:majlis_local@127.0.0.1:5432/majlis
+      APP_URL: http://localhost:3107
+      APP_SECRET: ci-secret-ci-secret-ci-secret-1234
+      ALLOW_SANDBOX_PAYMENTS: "1"
+      ADMIN_EMAIL: admin@example.com
+      ADMIN_PASSWORD: change-me-admin-123
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: socmedplatform/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx vitest run
+      - run: npx prisma migrate deploy
+      - run: npm run db:seed:demo
+      - run: npm run build
+      - run: npm i -g playwright && npx playwright install --with-deps chromium
+      - name: Start app and run browser tests
+        run: |
+          npx next start -p 3107 &
+          npx wait-on http://localhost:3107/api/health
+          NODE_PATH=$(npm root -g) node tests/e2e/flow.mjs
+          NODE_PATH=$(npm root -g) node tests/e2e/flow2.mjs

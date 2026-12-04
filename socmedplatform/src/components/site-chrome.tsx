@@ -37,7 +37,7 @@ export async function SiteHeader() {
     { href: "/pricing", label: d.pricing },
   ];
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-paper/90 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-line bg-paper/90 backdrop-blur print:hidden">
       <div className="page flex h-16 items-center justify-between gap-4">
         <Logo />
         <nav className="hidden items-center gap-1 lg:flex">
@@ -72,13 +72,13 @@ export async function SiteHeader() {
 export async function SiteFooter() {
   const { d } = await t();
   const cols = [
-    { title: "Marketplace", links: [["/discover/podcasts", "Podcasts"], ["/discover/influencers", "Influencers"], ["/discover/guests", "Guests"], ["/discover/brands", "Brands"], ["/campaigns", "Campaigns"], ["/discover/sponsorships", "Sponsorship inventory"]] },
+    { title: "Marketplace", links: [["/discover/podcasts", "Podcasts"], ["/discover/influencers", "Influencers"], ["/discover/guests", "Guests"], ["/discover/brands", "Brands"], ["/campaigns", "Campaigns"], ["/discover/sponsorships", "Sponsorship inventory"], ["/tools", "Free calculators"]] },
     { title: "For you", links: [["/for/brands", "For brands"], ["/for/podcast-hosts", "For podcast hosts"], ["/for/guests", "For guests"], ["/for/influencers", "For influencers"], ["/for/agencies", "For agencies"]] },
     { title: "Company", links: [["/how-it-works", "How it works"], ["/pricing", "Pricing"], ["/success-stories", "Success stories"], ["/resources", "Resources"], ["/blog", "Blog"], ["/about", "About"], ["/contact", "Contact"], ["/faq", "FAQ"]] },
     { title: "Legal", links: [["/legal/terms", "Terms"], ["/legal/privacy", "Privacy"], ["/legal/cookies", "Cookies"], ["/legal/guidelines", "Advertising & creator guidelines"], ["/legal/disputes", "Disputes & refunds"]] },
   ];
   return (
-    <footer className="mt-24 border-t border-line bg-white">
+    <footer className="mt-24 border-t border-line bg-white print:hidden">
       <div className="page grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-5">
         <div>
           <Logo />

@@ -5,7 +5,9 @@ import { formatAed, formatNumber } from "@/lib/money";
 export default async function AdminHome() {
   const d30 = new Date(Date.now() - 30 * 86400_000);
   const d90 = new Date(Date.now() - 90 * 86400_000);
-  const [users, active30, newUsers, verified, byType, campaigns, completed, gmv, commission, refunds, disputes, subs, funnel, repeatPairs] = await Promise.all([
+  const [nps, csat, users, active30, newUsers, verified, byType, campaigns, completed, gmv, commission, refunds, disputes, subs, funnel, repeatPairs] = await Promise.all([
+    db.npsResponse.findMany({ select: { score: true } }),
+    db.review.aggregate({ where: { state: "PUBLISHED" }, _avg: { rating: true }, _count: true }),
     db.user.count({ where: { status: { not: "DELETED" } } }),
     db.user.count({ where: { lastActiveAt: { gte: d30 }, status: "ACTIVE" } }),
     db.user.count({ where: { createdAt: { gte: d30 } } }),
@@ -43,6 +45,12 @@ export default async function AdminHome() {
         <Stat label="Subscription MRR" value={formatAed(mrr)} note={`${subs.length} active plans`} />
         <Stat label="Refunds" value={formatAed(refunds._sum.amountFils ?? 0)} />
         <Stat label="Open disputes" value={disputes} />
+      </div>
+      <h2 className="h3 mb-3">Satisfaction</h2>
+      <div className="mb-8 grid gap-3 sm:grid-cols-3">
+        <Stat label="Net Promoter Score" value={nps.length >= 5 ? Math.round((nps.filter((r) => r.score >= 9).length / nps.length - nps.filter((r) => r.score <= 6).length / nps.length) * 100) : "—"} note={`${nps.length} response(s)${nps.length < 5 ? " — need 5+ for a meaningful score" : ""}`} />
+        <Stat label="Avg. review rating (CSAT)" value={csat._avg.rating ? csat._avg.rating.toFixed(2) : "—"} note={`${csat._count} published reviews`} />
+        <Stat label="Feedback coverage" value={completed ? `${Math.round((nps.length / (completed * 2)) * 100)}%` : "—"} note="NPS responses ÷ participants in completed deals" />
       </div>
       <h2 className="h3 mb-3">Funnel (last 90 days)</h2>
       <div className="card overflow-x-auto">

@@ -42,14 +42,14 @@ export default async function Liquidity() {
   return (
     <div className="space-y-6">
       <PageHeader title="Marketplace health" sub="Supply vs demand by segment, to steer recruitment. Demand = open campaigns + published brands; supply = published creators, podcasts and guests." />
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Stat label="Creators / brands" value={`${creators.length} / ${brands.length}`} note={`${creators.filter((c) => c.verifiedAt).length} creators verified`} />
         <Stat label="Unanswered >3 days" value={unanswered} />
         <Stat label="Avg. days to agreement" value={avg(agreedTimes)} note="last 180 days" />
         <Stat label="Avg. deal value" value={values.length ? `AED ${Math.round(values.reduce((a, b) => a + b, 0) / values.length / 100)}` : "—"} />
         <Stat label="Proposal success rate" value={decided.length ? `${Math.round((success / decided.length) * 100)}%` : "—"} note="not declined/cancelled" />
       </div>
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Table title="By niche / industry" rows={niche} />
         <Table title="By emirate" rows={emirate} />
         <Table title="By language" rows={lang} label={languageLabel} />
