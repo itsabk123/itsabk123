@@ -23,10 +23,11 @@ npm run dev                   # http://localhost:3107
 
 ## Tests
 ```bash
-npm test                       # 48 unit + integration tests
+npm test                       # 52 unit + integration tests
 npm run build && npm start     # then, with ALLOW_SANDBOX_PAYMENTS=1 in .env:
 npm run test:e2e               # 21-step core business flow
-npm run test:e2e2              # 17-step test of the newer features + accessibility
+npm run test:e2e2              # 18-step test of the newer features + accessibility
+npm run test:qa                # 49-check adversarial QA sweep (security, permissions, money, concurrency)
 npm run test:perf              # mobile slow-network test
 npm run test:load              # concurrency test
 npm run doctor                 # checks your configuration
@@ -44,5 +45,5 @@ Two-step login (TOTP + backup codes, enforceable for admins) · Google sign-in �
 Need to put this on a website? Read [docs/10-hosting-guide.md](docs/10-hosting-guide.md). It runs on Node.js + PostgreSQL, not on PHP-only shared hosting.
 
 ## Honest limitations
-See [docs/11-completion-status.md](docs/11-completion-status.md) for the full list. In short:
+See [docs/11-completion-status.md](docs/11-completion-status.md) and the [QA readiness report](docs/12-qa-readiness-report.md) for the full list. In short:
 legal pages and the agreement template are drafts for UAE counsel review · only YouTube is API-verified (Instagram/TikTok/LinkedIn need app review) · live Stripe, Google, WhatsApp and push need your credentials · Arabic covers the public site and dashboard shell, not every form · creator payouts are paid manually by finance until a payout rail is confirmed.

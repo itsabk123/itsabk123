@@ -6,6 +6,7 @@ import { getConfig } from "@/lib/config";
 import { paymentProvider } from "@/lib/payments";
 import { audit } from "@/lib/audit";
 import { str } from "@/lib/forms";
+import { safeMessage } from "@/lib/errors";
 
 export async function startSubscription(fd: FormData) {
   const user = await requireUser();
@@ -29,7 +30,7 @@ export async function startSubscription(fd: FormData) {
     redirect(r.url);
   } catch (e) {
     if ((e as { digest?: string }).digest?.startsWith("NEXT_REDIRECT")) throw e;
-    redirect(`/app/billing?err=${encodeURIComponent((e as Error).message.slice(0, 160))}`);
+    redirect(`/app/billing?err=${encodeURIComponent(safeMessage(e))}`);
   }
 }
 

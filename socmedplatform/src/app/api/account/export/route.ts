@@ -15,8 +15,9 @@ export async function GET() {
     db.savedProfile.findMany({ where: { userId: user.id } }),
     db.savedSearch.findMany({ where: { userId: user.id } }),
   ]);
-  const { passwordHash: _ph, ...account } = user;
-  void _ph;
+  // Never export credentials or secrets, even in encrypted/hashed form.
+  const { passwordHash, totpSecret, totpBackupHashes, stripeCustomerId, googleSub, ...account } = user;
+  void passwordHash; void totpSecret; void totpBackupHashes; void stripeCustomerId; void googleSub;
   const body = JSON.stringify({ exportedAt: new Date(), account, profiles, deals, messagesSent: messages, notifications, saved, searches }, null, 2);
   return new NextResponse(body, { headers: { "Content-Type": "application/json", "Content-Disposition": `attachment; filename="my-data.json"` } });
 }

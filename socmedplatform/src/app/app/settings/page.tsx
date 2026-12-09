@@ -4,6 +4,7 @@ import { Flash, PageHeader } from "@/components/ui";
 import { formatDateTime } from "@/lib/time";
 import { changePassword, deleteAccount, saveNotificationPrefs, sendPhoneCode, signOutEverywhere, stopWhatsApp, updateAccount, verifyPhoneCode } from "./actions";
 import { whatsappEnabled } from "@/lib/whatsapp";
+import Link from "next/link";
 
 const GROUPS: [string, string, boolean][] = [["deals", "Proposals, contracts and deliverables", true], ["messages", "New messages", false], ["bookings", "Bookings and reminders", true], ["payments", "Payments and payouts", true], ["opportunities", "New matching opportunities (max daily)", false], ["marketing", "Product news", false]];
 
@@ -58,12 +59,12 @@ export default async function Settings({ searchParams }: { searchParams: Promise
 
       <section className="card-pad space-y-3 text-sm">
         <h2 className="h3">Plan</h2>
-        {subs.length ? subs.map((s) => <div key={s.id}>{s.plan.name} · {s.status.toLowerCase()}</div>) : <p className="text-muted">Free plan. <a href="/app/billing" className="link">See plans & billing</a>.</p>}
+        {subs.length ? subs.map((s) => <div key={s.id}>{s.plan.name} · {s.status.toLowerCase()}</div>) : <p className="text-muted">Free plan. <Link href="/app/billing" className="link">See plans & billing</Link>.</p>}
       </section>
 
       <section className="card-pad flex flex-wrap items-center justify-between gap-3 text-sm">
         <div><h2 className="h3">Two-step login</h2><p className="text-muted">{user.totpEnabledAt ? "On — your account needs an authenticator code at sign-in." : "Off — add a second factor to protect your account."}</p></div>
-        <a href="/app/settings/security" className="btn-secondary btn-sm">{user.totpEnabledAt ? "Manage" : "Set up"}</a>
+        <Link href="/app/settings/security" className="btn-secondary btn-sm">{user.totpEnabledAt ? "Manage" : "Set up"}</Link>
       </section>
 
       <form action={changePassword} className="card-pad space-y-4">
@@ -84,6 +85,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       <section className="card-pad space-y-3 text-sm">
         <h2 className="h3">Your data</h2>
         <p className="text-muted">Download a copy of your personal data (JSON), or delete your account.</p>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- file download from an API route, must be a plain link */}
         <a href="/api/account/export" className="btn-secondary btn-sm">Export my data</a>
         <form action={deleteAccount} className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
           <input name="confirm" className="input !w-40" placeholder="Type DELETE" />

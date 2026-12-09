@@ -10,7 +10,7 @@ import { notifyProfile, notifyUser } from "@/lib/notify";
 import { paymentProvider } from "@/lib/payments";
 import { transitionDeal } from "@/lib/deals";
 import { slugify } from "@/lib/slug";
-import { parseAedToFils } from "@/lib/money";
+import { parseAedStrict } from "@/lib/money";
 
 const back = (p: string, ok: string) => redirect(`${p}?ok=${encodeURIComponent(ok)}`);
 
@@ -117,7 +117,7 @@ export async function releaseMessage(fd: FormData) {
 
 // ── Disputes ──
 export async function resolveDispute(fd: FormData) {
-  const admin = await requireAdmin(["MODERATOR", "FINANCE"]);
+  const admin = await requireAdmin(["MODERATOR"]);
   const d = await db.dispute.findUniqueOrThrow({ where: { id: str(fd, "disputeId") }, include: { deal: { include: { payments: { where: { status: { in: ["SUCCEEDED", "PARTIALLY_REFUNDED"] } } }, payouts: true } } } });
   const outcome = str(fd, "outcome") as DisputeStatus;
   if (!["UNDER_REVIEW", "RESOLVED_RELEASE", "RESOLVED_REFUND", "RESOLVED_SPLIT"].includes(outcome)) redirect("/admin/moderation");
@@ -168,8 +168,9 @@ export async function saveCommission(fd: FormData) {
     const v = float(fd, k);
     if (v !== null && v >= 0 && v <= 50) next[k] = v;
   }
-  const min = parseAedToFils(fd.get("minimumDeal"));
-  if (min !== null) next.minimumDealFils = min;
+  const min = parseAedStrict(fd.get("minimumDeal"));
+  if (min.error) redirect(`/admin/config?err=${encodeURIComponent(min.error)}`);
+  if (min.fils !== null) next.minimumDealFils = min.fils;
   await setConfig("commission", next, admin.id);
   const vat = await getConfig("vat");
   await setConfig("vat", { ratePct: float(fd, "vatRate") ?? vat.ratePct, applyToPlatformFee: bool(fd, "vatOnFee"), trn: str(fd, "trn", 30) }, admin.id);
@@ -202,7 +203,7 @@ export async function savePlan(fd: FormData) {
   if (!code) redirect("/admin/config?err=Plan+code+required");
   const data = {
     name: str(fd, "name", 60), audience: str(fd, "audience", 20) || "ALL", tagline: optStr(fd, "tagline", 160),
-    priceMonthlyFils: parseAedToFils(fd.get("priceMonthly")) ?? 0, priceYearlyFils: parseAedToFils(fd.get("priceYearly")) ?? 0, stripePriceMonthly: optStr(fd, "stripePriceMonthly", 80), stripePriceYearly: optStr(fd, "stripePriceYearly", 80),
+    priceMonthlyFils: parseAedStrict(fd.get("priceMonthly")).fils ?? 0, priceYearlyFils: parseAedStrict(fd.get("priceYearly")).fils ?? 0, stripePriceMonthly: optStr(fd, "stripePriceMonthly", 80), stripePriceYearly: optStr(fd, "stripePriceYearly", 80),
     features: str(fd, "features", 3000).split("\n").map((s) => s.trim()).filter(Boolean), limits: {}, isActive: bool(fd, "isActive"), sort: int(fd, "sort") ?? 0,
   };
   await db.plan.upsert({ where: { code }, create: { code, ...data }, update: data });
@@ -249,7 +250,7 @@ export async function savePost(fd: FormData) {
 }
 
 export async function markContactHandled(fd: FormData) {
-  await requireAdmin(["MODERATOR"]);
+  await requireAdmin(["ADMIN"]);
   await db.contactMessage.update({ where: { id: str(fd, "id") }, data: { handled: true } });
   back("/admin/content", "Marked handled");
 }

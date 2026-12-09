@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { jsonLd as safeLd } from "@/lib/jsonld";
 export const metadata = { title: "FAQ", description: "Answers about fees, payments, metrics, compliance and accounts." };
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,7 @@ export default async function Faq() {
   const ld = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: items.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
   return (
     <div className="page max-w-3xl py-14">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeLd(ld) }} />
       <h1 className="h1 !text-4xl">Frequently asked questions</h1>
       <div className="mt-10 divide-y divide-line border-y border-line">
         {items.map(([q, a]) => (

@@ -1,6 +1,6 @@
 # 11 · Completion status (honest)
 
-Last full verification: typecheck clean · 48 unit/integration tests · production build · browser suites 21/21 + 17/17 · axe accessibility scan clean on 15 pages · performance and load runs below.
+Last full verification: see [12-qa-readiness-report.md](12-qa-readiness-report.md) — typecheck + lint clean · 52 unit/integration tests · browser suites 21/21 + 18/18 · 49/49 adversarial checks · scale tests on 4 k profiles / 15 k deals · axe clean on 15 pages.
 
 ## Built and tested here
 | Area | What was verified |

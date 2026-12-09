@@ -87,6 +87,7 @@ export default async function DiscoverPage({ params, searchParams }: { params: P
               action={<div className="flex gap-2"><Link href={`/discover/${type}`} className="btn-secondary">Clear filters</Link><Link href="/contact?topic=matchmaking" className="btn-ghost">Request matchmaking</Link></div>}
             />
           )}
+          {res.capped && <p className="mt-6 text-center text-xs text-muted">Showing the {res.pages * 24 > 400 ? 400 : res.pages * 24} best matches out of {res.total}. Narrow the filters or choose a different sort to see the rest.</p>}
           {res.pages > 1 && (
             <div className="mt-8 flex items-center justify-center gap-2">
               {res.page > 1 && <Link href={pageHref(res.page - 1)} className="btn-secondary btn-sm">← Previous</Link>}

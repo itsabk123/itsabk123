@@ -1,10 +1,15 @@
 "use server";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { destroySession, hashPassword, passwordProblem, requireUser, verifyPassword } from "@/lib/auth";
 import { bool, str } from "@/lib/forms";
 import { audit } from "@/lib/audit";
 import { randomToken } from "@/lib/crypto";
+import { sendWhatsApp, whatsappEnabled, normalisePhone } from "@/lib/whatsapp";
+import { rateLimit } from "@/lib/rate-limit";
+import { sha256 } from "@/lib/crypto";
+import { randomInt } from "crypto";
 
 export async function updateAccount(fd: FormData) {
   const user = await requireUser();
@@ -23,6 +28,9 @@ export async function changePassword(fd: FormData) {
   const problem = passwordProblem(pw);
   if (problem) redirect(`/app/settings?err=${encodeURIComponent(problem)}`);
   await db.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(pw) } });
+  // A password change must end every OTHER session (a stolen session shouldn't survive it); keep the one in use.
+  const current = (await cookies()).get("mj_session")?.value;
+  await db.session.deleteMany({ where: { userId: user.id, ...(current ? { tokenHash: { not: sha256(current) } } : {}) } });
   await audit(user.id, "auth.password_change", { type: "User", id: user.id });
   redirect("/app/settings?ok=Password+changed");
 }
@@ -72,10 +80,6 @@ export async function deleteAccount(fd: FormData) {
 }
 
 // ── WhatsApp alerts: phone must be verified with a code sent on WhatsApp; opt-in is explicit and revocable. ──
-import { sendWhatsApp, whatsappEnabled, normalisePhone } from "@/lib/whatsapp";
-import { rateLimit } from "@/lib/rate-limit";
-import { sha256 } from "@/lib/crypto";
-import { randomInt } from "crypto";
 
 export async function sendPhoneCode() {
   const user = await requireUser();

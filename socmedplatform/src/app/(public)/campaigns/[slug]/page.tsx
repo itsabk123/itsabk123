@@ -8,6 +8,7 @@ import { Avatar } from "@/components/ui";
 import { formatDate } from "@/lib/time";
 import { formatNumber } from "@/lib/money";
 import { languageLabel, REGULATED_CATEGORIES } from "@/lib/taxonomy";
+import { jsonLd as safeLd } from "@/lib/jsonld";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -30,7 +31,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ slug:
   const ld = { "@context": "https://schema.org", "@type": "Offer", name: c.name, seller: { "@type": "Organization", name: c.brand.displayName }, areaServed: c.targetEmirates.length ? c.targetEmirates : "United Arab Emirates", priceCurrency: "AED" };
   return (
     <div className="page py-10">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeLd(ld) }} />
       <nav className="mb-6 text-xs text-muted"><Link href="/campaigns" className="no-underline">Campaigns</Link> / {c.name}</nav>
       {c.isDemo && <div className="mb-6 rounded-xl border border-line bg-white px-4 py-3 text-sm text-muted">Demonstration campaign with illustrative data.</div>}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_320px]">

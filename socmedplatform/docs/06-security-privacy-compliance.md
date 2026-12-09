@@ -2,7 +2,7 @@
 
 ## Implemented controls
 - **Auth:** bcrypt (cost 12); 10+ char passwords with letters+digits; DB sessions with SHA-256 hashed tokens in httpOnly, SameSite=Lax, Secure cookies; 30-day expiry; sign-out-everywhere; password reset invalidates all sessions; constant-time login path for unknown emails.
-- **Rate limiting** (Postgres buckets): login per IP & per email, sign-up, resets, contact form, messages, new conversations, reports, AI drafts.
+- **Rate limiting** (Postgres buckets): login per account (8 / 15 min — the brute-force defence) and per IP (60 / 15 min — generous so shared offices/carrier NAT are not locked out), sign-up, resets, contact form, messages, new conversations, reports, AI drafts.
 - **Authorization:** every action re-checks access server-side (`canActFor`, deal party checks, platform roles). Tenant isolation tested end-to-end.
 - **CSRF:** Server Actions' origin checking + SameSite cookies. **XSS:** React escaping; Markdown renderer emits no raw HTML; JSON-LD from server data only; CSP header. **SQLi:** Prisma parameterisation (one raw query is static).
 - **Headers:** CSP, HSTS, X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy.

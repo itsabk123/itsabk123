@@ -5,6 +5,7 @@ import { Flash, PageHeader } from "@/components/ui";
 import { formatAed } from "@/lib/money";
 import { formatDate } from "@/lib/time";
 import { openBillingPortal, startSubscription } from "./actions";
+import Link from "next/link";
 
 export default async function Billing({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
@@ -26,7 +27,7 @@ export default async function Billing({ searchParams }: { searchParams: Promise<
       </section>
       <section className="space-y-3">
         <h2 className="h3">Available plans</h2>
-        {!features.subscriptionsCheckout && <p className="rounded-xl bg-paper-deep p-3 text-sm text-muted">Self-serve upgrades are not open yet. <a href="/contact?topic=general" className="link">Contact us</a> and we'll activate a plan for you.</p>}
+        {!features.subscriptionsCheckout && <p className="rounded-xl bg-paper-deep p-3 text-sm text-muted">Self-serve upgrades are not open yet. <Link href="/contact?topic=general" className="link">Contact us</Link> and we'll activate a plan for you.</p>}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {plans.map((p) => (
             <form key={p.id} action={startSubscription} className="card-pad space-y-2">

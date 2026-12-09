@@ -212,6 +212,8 @@ model Profile {
   websiteVerifyToken String?
   featuredUntil  DateTime?
   priceFromFils  Int?
+  reachMax       Int?          // denormalised: largest audience figure (followers / monthly listens / views) — enables DB-side sorting
+  engagementAvg  Float?        // denormalised: mean engagement rate across channels
   completeness   Int           @default(0)
   isDemo         Boolean       @default(false)
   ownerUserId    String
@@ -252,6 +254,8 @@ model Profile {
   bookingsRequested Booking[]  @relation("BookingRequester")
 
   @@index([type, status])
+  @@index([type, status, reachMax])
+  @@index([type, status, lastActiveAt])
   @@index([emirate])
   @@index([industry])
   @@index([ownerUserId])

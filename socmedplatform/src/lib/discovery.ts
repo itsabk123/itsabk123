@@ -81,46 +81,66 @@ export function buildWhere(type: ProfileType, sp: SP): Prisma.ProfileWhereInput 
 
 export type DiscoveryItem = { profile: CandidateProfile; reach: number | null; er: number | null; rating: number | null; match: MatchResult | null; featured: boolean };
 
+/** Candidate pool for views that need in-memory scoring (relevance / best match / rating). */
+export const POOL_SIZE = 400;
+const PER_PAGE = 24;
+
+type Order = Prisma.ProfileOrderByWithRelationInput[];
+/** Sorts the database can do itself, so counts, pages and ordering stay exact however many profiles match. */
+const DB_ORDER: Record<string, Order> = {
+  reach: [{ reachMax: { sort: "desc", nulls: "last" } }, { lastActiveAt: "desc" }],
+  engagement: [{ engagementAvg: { sort: "desc", nulls: "last" } }, { lastActiveAt: "desc" }],
+  price_asc: [{ priceFromFils: { sort: "asc", nulls: "last" } }, { lastActiveAt: "desc" }],
+  active: [{ lastActiveAt: "desc" }],
+  newest: [{ createdAt: "desc" }],
+  verified: [{ verifiedAt: { sort: "desc", nulls: "last" } }, { completeness: "desc" }, { lastActiveAt: "desc" }],
+};
+/** Stage-1 ordering for the scored pool: best-quality candidates first. */
+const POOL_ORDER: Order = [{ verifiedAt: { sort: "desc", nulls: "last" } }, { completeness: "desc" }, { lastActiveAt: "desc" }];
+
+/**
+ * Two paths:
+ *  - DB-sorted (reach, engagement, price, recent, newest, verified): exact total, exact ordering, paging done in SQL.
+ *  - Scored (relevance, best match, rating): the POOL_SIZE best candidates (by verification, completeness, recency) are scored
+ *    in memory; the true total is still reported and `capped` tells the UI that only the pool is ranked.
+ */
 export async function discover(type: ProfileType, sp: SP, acting: Profile | null) {
   const where = buildWhere(type, sp);
-  const rows = await db.profile.findMany({ where, include: candidateInclude, take: 300, orderBy: { lastActiveAt: "desc" } });
   let sort = (one(sp, "sort") || (acting ? "best" : "relevance")) as keyof typeof SORTS;
   if (!(sort in SORTS)) sort = "relevance";
   if (sort === "best" && !acting) sort = "relevance";
-
-  let ctx = null;
-  if (acting && (sort === "best" || sort === "relevance")) ctx = await contextFromProfile(acting);
-  const weights = await getConfig("matchWeights");
+  const page = Math.max(1, Math.min(10_000, Number(one(sp, "page")) || 1));
   const now = new Date();
-  const items: DiscoveryItem[] = rows
-    .filter((p) => p.id !== acting?.id)
-    .map((p) => {
-      const ratings = p.reviewsReceived.map((r) => r.rating);
-      return {
-        profile: p,
-        reach: reachOf(p),
-        er: engagementOf(p),
-        rating: ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : null,
-        match: ctx ? scoreCandidate(ctx, toCandidate(p), weights) : null,
-        featured: !!p.featuredUntil && p.featuredUntil > now,
-      };
-    });
+  const total = await db.profile.count({ where });
+  const dbSorted = sort in DB_ORDER;
+  const ctx = acting && (sort === "best" || sort === "relevance") ? await contextFromProfile(acting) : null;
+  const weights = ctx ? await getConfig("matchWeights") : null;
 
-  const cmp: Record<string, (a: DiscoveryItem, b: DiscoveryItem) => number> = {
-    relevance: (a, b) => (b.match?.score ?? 0) - (a.match?.score ?? 0) || +!!b.profile.verifiedAt - +!!a.profile.verifiedAt || b.profile.completeness - a.profile.completeness,
-    best: (a, b) => (b.match?.score ?? 0) - (a.match?.score ?? 0),
-    reach: (a, b) => (b.reach ?? -1) - (a.reach ?? -1),
-    engagement: (a, b) => (b.er ?? -1) - (a.er ?? -1),
-    price_asc: (a, b) => (toCandidate(a.profile).priceFromFils ?? 9e15) - (toCandidate(b.profile).priceFromFils ?? 9e15),
-    rating: (a, b) => (b.rating ?? 0) - (a.rating ?? 0),
-    active: (a, b) => b.profile.lastActiveAt.getTime() - a.profile.lastActiveAt.getTime(),
-    newest: (a, b) => b.profile.createdAt.getTime() - a.profile.createdAt.getTime(),
-    verified: (a, b) => +!!b.profile.verifiedAt - +!!a.profile.verifiedAt,
+  const toItem = (p: CandidateProfile): DiscoveryItem => {
+    const ratings = p.reviewsReceived.map((r) => r.rating);
+    return { profile: p, reach: reachOf(p), er: engagementOf(p), rating: ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : null, match: ctx && weights ? scoreCandidate(ctx, toCandidate(p), weights) : null, featured: !!p.featuredUntil && p.featuredUntil > now };
   };
-  items.sort(cmp[sort]);
-  const page = Math.max(1, Number(one(sp, "page")) || 1);
-  const per = 24;
+
+  let items: DiscoveryItem[]; let pages: number; let capped = false;
+  if (dbSorted) {
+    const rows = await db.profile.findMany({ where, include: candidateInclude, orderBy: DB_ORDER[sort], skip: (page - 1) * PER_PAGE, take: PER_PAGE });
+    items = rows.filter((p) => p.id !== acting?.id).map(toItem);
+    pages = Math.max(1, Math.ceil(total / PER_PAGE));
+  } else {
+    const rows = await db.profile.findMany({ where, include: candidateInclude, orderBy: POOL_ORDER, take: POOL_SIZE });
+    const scored = rows.filter((p) => p.id !== acting?.id).map(toItem);
+    const cmp: Record<string, (a: DiscoveryItem, b: DiscoveryItem) => number> = {
+      relevance: (a, b) => (b.match?.score ?? 0) - (a.match?.score ?? 0) || +!!b.profile.verifiedAt - +!!a.profile.verifiedAt || b.profile.completeness - a.profile.completeness,
+      best: (a, b) => (b.match?.score ?? 0) - (a.match?.score ?? 0),
+      rating: (a, b) => (b.rating ?? 0) - (a.rating ?? 0),
+    };
+    scored.sort(cmp[sort]);
+    items = scored.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+    pages = Math.max(1, Math.ceil(Math.min(total, POOL_SIZE) / PER_PAGE));
+    capped = total > POOL_SIZE;
+  }
   // Paid placements are shown in a separate, labelled strip — never mixed into organic ranking.
-  const featured = items.filter((i) => i.featured).slice(0, 3);
-  return { items: items.slice((page - 1) * per, page * per), total: items.length, page, pages: Math.max(1, Math.ceil(items.length / per)), sort, featured };
+  const featuredRows = await db.profile.findMany({ where: { AND: [where, { featuredUntil: { gt: now } }] }, include: candidateInclude, orderBy: { featuredUntil: "desc" }, take: 3 });
+  const featured = featuredRows.filter((p) => p.id !== acting?.id).map(toItem);
+  return { items, total, page, pages, sort, featured, capped };
 }

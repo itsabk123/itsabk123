@@ -15,6 +15,7 @@ import { toggleSave, reportTarget, hideMatch } from "@/app/app/saved/actions";
 import { startConversation } from "@/app/app/messages/actions";
 import { sendEnquiry } from "./enquiry-actions";
 import { Flash } from "@/components/ui";
+import { jsonLd as safeLd } from "@/lib/jsonld";
 
 async function load(slug: string) {
   return db.profile.findUnique({
@@ -87,7 +88,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
 
   return (
     <div className="page py-10">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeLd(ld) }} />
       <nav aria-label="Breadcrumb" className="mb-6 text-xs text-muted">
         <Link href="/" className="no-underline">Home</Link> / <Link href={`/discover/${meta.path}`} className="no-underline">{meta.plural}</Link> / {p.displayName}
       </nav>

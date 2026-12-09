@@ -4,8 +4,10 @@ import { Flash, PageHeader, Stat } from "@/components/ui";
 import { formatAed } from "@/lib/money";
 import { formatDate, formatDateTime } from "@/lib/time";
 import { markPayoutPaid } from "../actions";
+import { requireAdmin } from "@/lib/auth";
 
 export default async function AdminFinance({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  await requireAdmin(["FINANCE"]); // least privilege: the layout only checks "any staff"
   const sp = await searchParams;
   const [payments, eligible, held, refunds, events, sums] = await Promise.all([
     db.payment.findMany({ include: { deal: { select: { id: true, title: true } } }, orderBy: { createdAt: "desc" }, take: 50 }),

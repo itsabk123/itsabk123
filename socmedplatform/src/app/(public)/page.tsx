@@ -6,6 +6,7 @@ import { ProfileCard } from "@/components/profile-card";
 import { CampaignCard } from "@/components/campaign-card";
 import { getActingContext } from "@/lib/access";
 import { SITE } from "@/lib/site";
+import { jsonLd as safeLd } from "@/lib/jsonld";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +38,7 @@ export default async function Home() {
     }),
     db.campaign.findMany({ where: { status: "OPEN", visibility: "PUBLIC" }, include: { brand: true }, orderBy: { createdAt: "desc" }, take: 3 }),
   ]);
-  const jsonLd = {
+  const orgLd = {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: SITE.name,
@@ -47,7 +48,7 @@ export default async function Home() {
   };
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeLd(orgLd) }} />
       <section className="page pb-16 pt-14 sm:pt-24">
         <div className="eyebrow mb-4">United Arab Emirates · Podcasts · Creators · Brands</div>
         <h1 className="h1 max-w-4xl">{d.heroTitle}</h1>

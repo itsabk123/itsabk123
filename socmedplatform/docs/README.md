@@ -10,3 +10,4 @@
 9. [Launch, growth & KPIs](09-launch-and-growth.md)
 10. [Hosting guide & go-live checklist](10-hosting-guide.md)
 11. [Completion status](11-completion-status.md)
+12. [QA / QC readiness report](12-qa-readiness-report.md)

@@ -8,6 +8,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { spamScore } from "@/lib/fraud";
 import { notifyProfile } from "@/lib/notify";
 import { putFile } from "@/lib/storage";
+import { safeMessage } from "@/lib/errors";
 
 export async function startConversation(fd: FormData) {
   const user = await requireUser();
@@ -48,7 +49,7 @@ export async function sendMessage(fd: FormData) {
   let att: { key: string; name: string } | null = null;
   if (hasFile) {
     try { const f = await putFile(file as File, `att/${conversationId}`); att = { key: f.key, name: f.name }; }
-    catch (e) { redirect(`${back}${back.includes("?") ? "&" : "?"}err=${encodeURIComponent((e as Error).message)}`); }
+    catch (e) { redirect(`${back}${back.includes("?") ? "&" : "?"}err=${encodeURIComponent(safeMessage(e))}`); }
   }
   await db.message.create({ data: { conversationId, senderProfileId: sender.profileId, senderUserId: user.id, body: body || "(attachment)", flaggedSpam: score >= 0.7, attachmentKey: att?.key, attachmentName: att?.name } });
   await db.conversation.update({ where: { id: conversationId }, data: { lastMessageAt: new Date() } });

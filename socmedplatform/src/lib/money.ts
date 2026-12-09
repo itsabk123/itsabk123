@@ -26,3 +26,19 @@ export function parseAedToFils(v: FormDataEntryValue | null | undefined): number
   if (!Number.isFinite(n) || n < 0) return null;
   return toFils(n);
 }
+
+/** Largest amount accepted in any money field (AED 10 million) — keeps values far below the database integer limit. */
+export const MAX_AED = 10_000_000;
+
+/**
+ * Strict money parsing for user input. Empty is allowed (null). Anything non-numeric, negative, with more than 2 decimals
+ * or above MAX_AED is an error — never silently treated as zero.
+ */
+export function parseAedStrict(v: FormDataEntryValue | null | undefined): { fils: number | null; error: string | null } {
+  const raw = v === null || v === undefined ? "" : String(v).replace(/[, ]/g, "").trim();
+  if (!raw) return { fils: null, error: null };
+  if (!/^\d+(\.\d{1,2})?$/.test(raw)) return { fils: null, error: "Enter an amount in AED using numbers only (for example 2500 or 2500.50)." };
+  const n = Number(raw);
+  if (n > MAX_AED) return { fils: null, error: `Amounts can't exceed AED ${MAX_AED.toLocaleString("en")}. Contact us for larger engagements.` };
+  return { fils: toFils(n), error: null };
+}

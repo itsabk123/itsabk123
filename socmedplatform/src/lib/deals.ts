@@ -4,6 +4,7 @@ import { db } from "./db";
 import { assertTransition } from "./deal-machine";
 import { notifyProfile } from "./notify";
 import { track } from "./audit";
+import { UserError } from "./errors";
 
 export type ProposalInput = {
   priceFils: number;
@@ -28,7 +29,7 @@ export async function createDeal(input: {
   proposal: ProposalInput;
   actorUserId: string;
 }) {
-  if (input.initiatorProfileId === input.recipientProfileId) throw new Error("You cannot start a deal with yourself.");
+  if (input.initiatorProfileId === input.recipientProfileId) throw new UserError("You cannot start a deal with yourself.");
   const blocked = await db.block.findFirst({
     where: {
       OR: [
@@ -37,7 +38,7 @@ export async function createDeal(input: {
       ],
     },
   });
-  if (blocked) throw new Error("This profile is not accepting requests from you.");
+  if (blocked) throw new UserError("This profile is not accepting requests from you.");
   const existing = await db.deal.findFirst({
     where: {
       initiatorProfileId: input.initiatorProfileId,

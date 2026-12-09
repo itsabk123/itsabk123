@@ -53,7 +53,8 @@ export async function login(fd: FormData) {
   const password = String(fd.get("password") ?? "");
   const next = safeNext(str(fd, "next", 300));
   const ip = await clientIp();
-  if (!(await rateLimit(`login:${ip}`, 20, 900)) || !(await rateLimit(`login:${email}`, 8, 900)))
+  // Per-account limit (8/15 min) is the brute-force defence; the per-IP limit is deliberately generous so offices and mobile carriers sharing one address are not locked out.
+  if (!(await rateLimit(`login:${ip}`, 60, 900)) || !(await rateLimit(`login:${email}`, 8, 900)))
     redirect(back("/login", { email, next, err: "Too many attempts. Wait 15 minutes and try again." }));
   const user = await db.user.findUnique({ where: { email } });
   // Same message and similar timing whether or not the account exists.

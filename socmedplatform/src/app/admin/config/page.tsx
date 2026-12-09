@@ -4,8 +4,10 @@ import { Flash, PageHeader } from "@/components/ui";
 import { REGULATED_CATEGORIES } from "@/lib/taxonomy";
 import { formatAed, toAed } from "@/lib/money";
 import { grantPlan, saveCommission, saveLimits, savePlan, savePromotion, saveWeights } from "../actions";
+import { requireAdmin } from "@/lib/auth";
 
 export default async function Config({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  await requireAdmin(["ADMIN"]); // least privilege: the layout only checks "any staff"
   const sp = await searchParams;
   const [commission, vat, weights, free, prohibited, features, reviews, plans, promos] = await Promise.all([
     getConfig("commission"), getConfig("vat"), getConfig("matchWeights"), getConfig("freeTier"), getConfig("prohibitedCategories"), getConfig("features"), getConfig("reviews"),

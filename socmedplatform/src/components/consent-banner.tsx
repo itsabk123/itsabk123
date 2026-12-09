@@ -1,6 +1,7 @@
 "use client";
 import Script from "next/script";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 
 /**
  * Consent-first analytics. Nothing loads until the visitor accepts. Configure at build time:
@@ -30,7 +31,7 @@ export function ConsentBanner() {
       )}
       {choice === "unset" && (
         <div role="dialog" aria-label="Cookie preferences" className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-xl rounded-2xl border border-line bg-white p-4 text-sm shadow-lg">
-          <p>We use essential cookies to keep you signed in. With your permission we also use analytics cookies to improve the product. See our <a href="/legal/cookies" className="underline">Cookie Policy</a>.</p>
+          <p>We use essential cookies to keep you signed in. With your permission we also use analytics cookies to improve the product. See our <Link href="/legal/cookies" className="underline">Cookie Policy</Link>.</p>
           <div className="mt-3 flex gap-2"><button className="btn-primary btn-sm" onClick={() => set("accepted")}>Accept analytics</button><button className="btn-secondary btn-sm" onClick={() => set("declined")}>Essential only</button></div>
         </div>
       )}

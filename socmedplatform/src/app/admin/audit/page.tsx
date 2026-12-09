@@ -6,8 +6,10 @@ import { mailTransport } from "@/lib/mailer";
 import { googleEnabled } from "@/lib/google";
 import { whatsappEnabled } from "@/lib/whatsapp";
 import { pushEnabled } from "@/lib/push";
+import { requireAdmin } from "@/lib/auth";
 
 export default async function Audit({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  await requireAdmin(["ADMIN"]); // least privilege: the layout only checks "any staff"
   const sp = await searchParams;
   const [logs, emails, emailStats, health] = await Promise.all([
     db.auditLog.findMany({ where: sp.action ? { action: { startsWith: sp.action } } : {}, include: { actor: { select: { email: true } } }, orderBy: { createdAt: "desc" }, take: 100 }),

@@ -4,8 +4,10 @@ import { db } from "@/lib/db";
 import { Flash, PageHeader } from "@/components/ui";
 import { formatDate } from "@/lib/time";
 import { featureProfile, setUserRole, setUserStatus, verifyProfile } from "../actions";
+import { requireAdmin } from "@/lib/auth";
 
 export default async function Users({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  await requireAdmin(["MODERATOR"]); // least privilege: the layout only checks "any staff"
   const sp = await searchParams;
   const q = sp.q?.trim();
   const where: Prisma.UserWhereInput = q ? { OR: [{ email: { contains: q, mode: "insensitive" } }, { name: { contains: q, mode: "insensitive" } }, { profiles: { some: { displayName: { contains: q, mode: "insensitive" } } } }] } : {};

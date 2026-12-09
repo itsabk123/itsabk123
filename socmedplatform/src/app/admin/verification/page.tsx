@@ -5,8 +5,10 @@ import { signedUrl } from "@/lib/storage";
 import { formatDate } from "@/lib/time";
 import { reviewDocument, verifyProfile } from "../actions";
 import { ChoiceButton } from "@/components/choice-button";
+import { requireAdmin } from "@/lib/auth";
 
 export default async function Verification({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  await requireAdmin(["MODERATOR"]); // least privilege: the layout only checks "any staff"
   const sp = await searchParams;
   const [docs, candidates] = await Promise.all([
     db.verificationDocument.findMany({ where: { status: "PENDING" }, include: { profile: true }, orderBy: { createdAt: "asc" } }),

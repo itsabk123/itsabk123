@@ -1,4 +1,5 @@
 import { hmac, randomToken, safeEqual } from "../crypto";
+import { UserError } from "../errors";
 import type { PaymentProvider } from "./types";
 
 /**
@@ -10,7 +11,7 @@ export const sandboxProvider: PaymentProvider = {
   name: "sandbox",
   async createCheckout(req) {
     if (process.env.NODE_ENV === "production" && process.env.ALLOW_SANDBOX_PAYMENTS !== "1") {
-      throw new Error("Sandbox payments are disabled in production. Configure PAYMENT_PROVIDER.");
+      throw new UserError("Online payment is not available yet. Please contact support.");
     }
     const ref = `sbx_${randomToken(12)}`;
     return { providerRef: ref, url: `/pay/sandbox/${ref}?p=${req.paymentId}` };
@@ -26,7 +27,7 @@ export const sandboxProvider: PaymentProvider = {
     return { kind: "ignored", eventId: evt.id };
   },
   async createSubscriptionCheckout(req) {
-    if (process.env.NODE_ENV === "production" && process.env.ALLOW_SANDBOX_PAYMENTS !== "1") throw new Error("Sandbox payments are disabled in production.");
+    if (process.env.NODE_ENV === "production" && process.env.ALLOW_SANDBOX_PAYMENTS !== "1") throw new UserError("Online plan checkout is not available yet. Please contact support.");
     return { url: `/pay/sandbox/subscribe?plan=${encodeURIComponent(req.planCode)}&interval=${req.interval}`, customerId: `sbx_cus_${req.userId}` };
   },
   async createBillingPortal() {

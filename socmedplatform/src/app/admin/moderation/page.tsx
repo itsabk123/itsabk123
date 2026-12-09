@@ -5,8 +5,10 @@ import { formatDate } from "@/lib/time";
 import { REGULATED_CATEGORIES } from "@/lib/taxonomy";
 import { releaseMessage, resolveDispute, resolveFlag, resolveReport, reviewCampaign } from "../actions";
 import { ChoiceButton } from "@/components/choice-button";
+import { requireAdmin } from "@/lib/auth";
 
 export default async function Moderation({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  await requireAdmin(["MODERATOR"]); // least privilege: the layout only checks "any staff"
   const sp = await searchParams;
   const [disputes, campaigns, reports, flags, messages] = await Promise.all([
     db.dispute.findMany({ where: { status: { in: ["OPEN", "UNDER_REVIEW"] } }, include: { deal: { include: { initiator: true, recipient: true } } }, orderBy: { createdAt: "asc" } }),

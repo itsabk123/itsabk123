@@ -143,6 +143,9 @@ async function demo() {
     });
     const priced = (d.offerings ?? []).filter((o) => o.priceAed).map((o) => o.priceAed! * 100);
     if (priced.length) await db.profile.update({ where: { id: p.id }, data: { priceFromFils: Math.min(...priced) } });
+    const reach = Math.max(0, ...(d.socials ?? []).map((x) => x.followers), ...(d.metrics ?? []).map((m) => m.value));
+    const ers = (d.socials ?? []).map((x) => x.engagementRate).filter((v): v is number => typeof v === "number");
+    await db.profile.update({ where: { id: p.id }, data: { reachMax: reach > 0 ? Math.round(reach) : null, engagementAvg: ers.length ? ers.reduce((a, b) => a + b, 0) / ers.length : null } });
     byEmail[d.email] = p.id;
   }
   const brand = (e: string) => byEmail[e];

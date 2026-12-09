@@ -2,8 +2,10 @@ import { db } from "@/lib/db";
 import { Flash, PageHeader } from "@/components/ui";
 import { formatDate } from "@/lib/time";
 import { deleteRedirect, markContactHandled, savePost, saveRedirect } from "../actions";
+import { requireAdmin } from "@/lib/auth";
 
 export default async function Content({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  await requireAdmin(["ADMIN"]); // least privilege: the layout only checks "any staff"
   const sp = await searchParams;
   const [posts, messages, redirects] = await Promise.all([db.post.findMany({ orderBy: { updatedAt: "desc" } }), db.contactMessage.findMany({ where: { handled: false }, orderBy: { createdAt: "asc" } }), db.redirect.findMany({ orderBy: { createdAt: "desc" }, take: 100 })]);
   const editing = sp.edit ? posts.find((p) => p.id === sp.edit) : null;

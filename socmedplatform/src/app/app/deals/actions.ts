@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { canActFor, getActingContext } from "@/lib/access";
 import { date, int, optStr, str, url } from "@/lib/forms";
-import { parseAedToFils } from "@/lib/money";
+import { parseAedStrict } from "@/lib/money";
 import { createDeal, notifyCounterparty, proposalData, transitionDeal, type ProposalInput } from "@/lib/deals";
 import { getConfig } from "@/lib/config";
 import { calculateFees } from "@/lib/fees";
@@ -17,6 +17,7 @@ import { generateSlots } from "@/lib/time";
 import { audit, track } from "@/lib/audit";
 import { notifyProfile } from "@/lib/notify";
 import { randomToken } from "@/lib/crypto";
+import { safeMessage } from "@/lib/errors";
 
 const fail = (path: string, msg: string): never => redirect(`${path}${path.includes("?") ? "&" : "?"}err=${encodeURIComponent(msg)}`);
 const ok = (path: string, msg: string): never => redirect(`${path}?ok=${encodeURIComponent(msg)}`);
@@ -81,7 +82,9 @@ export async function createDealFromForm(fd: FormData) {
 
   const kind: DealKind = offering ? (OFFERING_KINDS[offering.kind]?.deal as DealKind) ?? "OTHER"
     : (str(fd, "kind") as DealKind) || (me.type === "GUEST" || to!.type === "GUEST" ? "GUEST_APPEARANCE" : me.type === "PODCAST" || to!.type === "PODCAST" ? "PODCAST_SPONSORSHIP" : "INFLUENCER_CAMPAIGN");
-  const priceFils = parseAedToFils(fd.get("price")) ?? 0;
+  const money = parseAedStrict(fd.get("price"));
+  if (money.error) fail(back, money.error);
+  const priceFils = money.fils ?? 0;
   const commission = await getConfig("commission");
   if (priceFils > 0 && priceFils < commission.minimumDealFils) fail(back, `Paid deals must be at least AED ${commission.minimumDealFils / 100}.`);
   const payerChoice = str(fd, "payer");
@@ -113,7 +116,7 @@ export async function createDealFromForm(fd: FormData) {
       actorUserId: user.id,
     });
   } catch (e) {
-    fail(back, (e as Error).message);
+    fail(back, safeMessage(e));
   }
 
   // Optional time slot for bookable services.
@@ -138,7 +141,9 @@ export async function createDealFromForm(fd: FormData) {
 export async function counterProposal(fd: FormData) {
   const { user, deal, me, path } = await loadParty(str(fd, "dealId"));
   if (!["PROPOSED", "NEGOTIATING"].includes(deal.status)) fail(path, "This deal is no longer open for negotiation.");
-  const priceFils = parseAedToFils(fd.get("price")) ?? 0;
+  const money = parseAedStrict(fd.get("price"));
+  if (money.error) fail(path, money.error);
+  const priceFils = money.fils ?? 0;
   const commission = await getConfig("commission");
   if (priceFils > 0 && priceFils < commission.minimumDealFils) fail(path, `Paid deals must be at least AED ${commission.minimumDealFils / 100}.`);
   const current = deal.proposals.find((p) => p.status === "ACTIVE");
@@ -263,7 +268,7 @@ export async function startPayment(fd: FormData) {
   } catch (e) {
     if ((e as { digest?: string }).digest?.startsWith("NEXT_REDIRECT")) throw e;
     await db.payment.update({ where: { id: payment.id }, data: { status: "FAILED", failureReason: (e as Error).message.slice(0, 200) } });
-    fail(path, `Couldn't start payment: ${(e as Error).message}`);
+    fail(path, `Couldn't start payment: ${safeMessage(e, "the payment provider is unavailable. Please try again shortly.")}`);
   }
 }
 

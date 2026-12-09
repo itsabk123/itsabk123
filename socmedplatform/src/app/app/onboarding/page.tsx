@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { createProfile } from "../profiles/actions";
 import { EMIRATES, INDUSTRIES, LANGUAGES } from "@/lib/taxonomy";
 import { Checks, Flash, PageHeader, Select } from "@/components/ui";
+import Link from "next/link";
 
 const TYPES = [
   ["BRAND", "Brand / advertiser", "Run campaigns, sponsor podcasts and book creators."],
@@ -24,7 +25,7 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
       {!type ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {TYPES.map(([v, l, s]) => (
-            <a key={v} href={`/app/onboarding?role=${v}`} className="card p-5 no-underline hover:border-ink"><div className="h3">{l}</div><p className="mt-1 text-sm text-muted">{s}</p></a>
+            <Link key={v} href={`/app/onboarding?role=${v}`} className="card p-5 no-underline hover:border-ink"><div className="h3">{l}</div><p className="mt-1 text-sm text-muted">{s}</p></Link>
           ))}
           <p className="text-sm text-muted sm:col-span-2">You can hold several profiles on one account — e.g. a podcast and a guest profile.</p>
         </div>
@@ -48,7 +49,7 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
             <div><label className="label" htmlFor="industry">Industry</label><Select name="industry" options={INDUSTRIES} /></div>
           </div>
           <div><span className="label">Languages</span><Checks name="languages" options={LANGUAGES.map((l) => l.code)} labels={Object.fromEntries(LANGUAGES.map((l) => [l.code, l.label]))} selected={["en"]} /></div>
-          <div className="flex gap-2"><button className="btn-primary">Create profile</button><a href="/app/onboarding" className="btn-ghost">Back</a></div>
+          <div className="flex gap-2"><button className="btn-primary">Create profile</button><Link href="/app/onboarding" className="btn-ghost">Back</Link></div>
         </form>
       )}
     </div>

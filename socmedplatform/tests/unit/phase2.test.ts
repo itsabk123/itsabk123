@@ -116,3 +116,42 @@ describe("push endpoint allowlist", () => {
     for (const bad of ["http://fcm.googleapis.com/x", "https://169.254.169.254/latest", "https://evil.example.com/fcm.googleapis.com", "https://fcm.googleapis.com.evil.com/x", "https://localhost:8443/x", "https://fcm.googleapis.com:8443/x", "not a url"]) expect(isPushEndpoint(bad), bad).toBe(false);
   });
 });
+
+import { parseAedStrict, MAX_AED } from "@/lib/money";
+import { jsonLd } from "@/lib/jsonld";
+import { UserError, safeMessage } from "@/lib/errors";
+
+describe("strict money input", () => {
+  it("accepts clean amounts and empty, rejects everything else with a message", () => {
+    expect(parseAedStrict("2,500")).toEqual({ fils: 250000, error: null });
+    expect(parseAedStrict("2500.5")).toEqual({ fils: 250050, error: null });
+    expect(parseAedStrict("")).toEqual({ fils: null, error: null });
+    expect(parseAedStrict(null)).toEqual({ fils: null, error: null });
+    for (const bad of ["-5", "abc", "1e308", "0.001", "12.345", "10 000 000.01", String(MAX_AED + 1), "NaN", "Infinity", "٣٠٠"]) expect(parseAedStrict(bad).error, bad).toBeTruthy();
+    expect(parseAedStrict(String(MAX_AED)).error).toBeNull();
+  });
+  it("the maximum amount stays far below the 32-bit database limit", () => {
+    expect(MAX_AED * 100).toBeLessThan(2_147_483_647 / 2);
+  });
+});
+
+describe("JSON-LD output is inert in HTML", () => {
+  it("escapes script breakouts, tags and JS line separators but stays valid JSON", () => {
+    const evil = { name: "</script><script>alert(1)</script>", d: "<!--", e: "  ", amp: "a&b" };
+    const out = jsonLd(evil);
+    expect(out).not.toMatch(/[<>&]/);
+    expect(out).not.toContain(" ");
+    expect(JSON.parse(out)).toEqual(evil); // round-trips exactly
+  });
+});
+
+describe("error exposure", () => {
+  it("shows UserError text but hides internal errors behind a generic message", () => {
+    expect(safeMessage(new UserError("Choose a rating"))).toBe("Choose a rating");
+    const spy = console.error; console.error = () => {};
+    try {
+      expect(safeMessage(new Error("Invalid `prisma.proposal.create()` invocation: ConnectorError"))).toBe("Something went wrong. Please try again.");
+      expect(safeMessage("weird", "custom fallback")).toBe("custom fallback");
+    } finally { console.error = spy; }
+  });
+});

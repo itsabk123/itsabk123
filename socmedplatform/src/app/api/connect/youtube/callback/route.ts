@@ -5,6 +5,7 @@ import { canActFor } from "@/lib/access";
 import { exchangeCode, fetchOwnChannel } from "@/lib/google";
 import { readSigned } from "@/lib/crypto";
 import { audit } from "@/lib/audit";
+import { refreshProfileStats } from "@/lib/profile-stats";
 
 /** Ownership is proven by Google itself: we only ever read the channel of the account that just signed in. Tokens are discarded. */
 export async function GET(req: Request) {
@@ -24,6 +25,7 @@ export async function GET(req: Request) {
     if (taken) return done(st.profileId, "err", "That channel is already connected to another profile.");
     const data = { externalId: ch.id, url: `https://www.youtube.com/channel/${ch.id}`, followers: ch.subscribers, avgViews: ch.videos > 0 ? Math.round(ch.views / ch.videos) : null, source: "API_VERIFIED" as const, verifiedAt: new Date() };
     await db.socialAccount.upsert({ where: { profileId_platform_handle: { profileId: st.profileId, platform: "YOUTUBE", handle } }, create: { profileId: st.profileId, platform: "YOUTUBE", handle, ...data }, update: data });
+    await refreshProfileStats(st.profileId);
     await audit(user.id, "social.youtube_verified", { type: "Profile", id: st.profileId }, { channel: ch.id });
     return done(st.profileId, "ok", `YouTube channel “${ch.title}” connected and verified.`);
   } catch {

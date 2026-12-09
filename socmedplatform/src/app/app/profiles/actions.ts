@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { canActFor } from "@/lib/access";
 import { bool, date, float, int, list, optStr, str, url } from "@/lib/forms";
-import { parseAedToFils } from "@/lib/money";
+import { parseAedStrict } from "@/lib/money";
 import { uniqueSlug, slugify } from "@/lib/slug";
 import { completenessScore } from "@/lib/completeness";
 import { bioFingerprint, engagementSignals } from "@/lib/fraud";
@@ -18,6 +18,8 @@ import { randomToken } from "@/lib/crypto";
 import { putFile, publicMediaUrl } from "@/lib/storage";
 import { hhmmToMinutes } from "@/lib/time";
 import { OFFERING_KINDS, PLATFORMS } from "@/lib/taxonomy";
+import { safeMessage } from "@/lib/errors";
+import { refreshProfileStats } from "@/lib/profile-stats";
 
 const TYPES: ProfileType[] = ["BRAND", "PODCAST", "GUEST", "INFLUENCER", "AGENCY"];
 
@@ -73,6 +75,7 @@ export async function createProfile(fd: FormData) {
 }
 
 async function recompute(profileId: string) {
+  await refreshProfileStats(profileId);
   const p = await db.profile.findUniqueOrThrow({ where: { id: profileId }, include: { podcast: true, guest: true, influencer: true, brand: true, socialAccounts: true, offerings: { where: { isActive: true } }, audience: true } });
   const priced = p.offerings.filter((o) => o.priceFils !== null && o.priceType !== "FREE").map((o) => o.priceFils as number);
   await db.profile.update({ where: { id: profileId }, data: { completeness: completenessScore(p), priceFromFils: priced.length ? Math.min(...priced) : null } });
@@ -130,7 +133,7 @@ export async function updateProfile(fd: FormData) {
       where: { profileId: id },
       data: {
         companySize: optStr(fd, "companySize", 40), audienceType: optStr(fd, "audienceType", 10), targetGeographies: list(fd, "targetGeographies"),
-        targetAudience: optStr(fd, "targetAudience", 500), budgetMinFils: parseAedToFils(fd.get("budgetMin")), budgetMaxFils: parseAedToFils(fd.get("budgetMax")),
+        targetAudience: optStr(fd, "targetAudience", 500), budgetMinFils: parseAedStrict(fd.get("budgetMin")).fils, budgetMaxFils: parseAedStrict(fd.get("budgetMax")).fils,
         objectives: list(fd, "objectives"), preferredPlatforms: list(fd, "preferredPlatforms"), productCategories: list(fd, "productCategories"),
       },
     });
@@ -260,7 +263,9 @@ export async function addOffering(fd: FormData) {
   const title = str(fd, "title", 120);
   if (!OFFERING_KINDS[kind] || !title) redirect(`/app/profiles/${id}/edit?err=Choose+a+format+and+title#offerings`);
   const priceType = (["FIXED", "FROM", "ON_REQUEST", "FREE"].includes(str(fd, "priceType")) ? str(fd, "priceType") : "FIXED") as PriceType;
-  const priceFils = priceType === "FREE" || priceType === "ON_REQUEST" ? null : parseAedToFils(fd.get("price"));
+  const money = priceType === "FREE" || priceType === "ON_REQUEST" ? { fils: null, error: null } : parseAedStrict(fd.get("price"));
+  if (money.error) redirect(`/app/profiles/${id}/edit?err=${encodeURIComponent(money.error)}#offerings`);
+  const priceFils = money.fils;
   if ((priceType === "FIXED" || priceType === "FROM") && !priceFils) redirect(`/app/profiles/${id}/edit?err=Enter+a+price+in+AED#offerings`);
   await db.offering.create({
     data: {
@@ -313,7 +318,7 @@ export async function uploadDocument(fd: FormData) {
     });
     await audit(user.id, "document.upload", { type: "Profile", id }, { kind });
   } catch (e) {
-    redirect(`/app/profiles/${id}/edit?err=${encodeURIComponent((e as Error).message)}#verification`);
+    redirect(`/app/profiles/${id}/edit?err=${encodeURIComponent(safeMessage(e))}#verification`);
   }
   redirect(editPath(id, "Document submitted for review", "#verification"));
 }
@@ -343,7 +348,7 @@ export async function uploadProfileImage(fd: FormData) {
     await db.profile.update({ where: { id }, data: { [field]: publicMediaUrl(stored.key) } });
     await audit(user.id, "profile.image", { type: "Profile", id }, { field });
   } catch (e) {
-    redirect(`/app/profiles/${id}/edit?err=${encodeURIComponent((e as Error).message)}`);
+    redirect(`/app/profiles/${id}/edit?err=${encodeURIComponent(safeMessage(e))}`);
   }
   await recompute(id);
   redirect(editPath(id, "Image updated"));

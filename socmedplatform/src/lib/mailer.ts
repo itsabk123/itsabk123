@@ -1,5 +1,5 @@
 import "server-only";
-import nodemailer from "nodemailer";
+import nodemailer, { type Transporter } from "nodemailer";
 
 /**
  * Transports, first configured wins:
@@ -10,7 +10,7 @@ import nodemailer from "nodemailer";
 export type MailTransport = "smtp" | "resend" | "none";
 export const mailTransport = (): MailTransport => (process.env.SMTP_HOST ? "smtp" : process.env.RESEND_API_KEY ? "resend" : "none");
 
-let _t: nodemailer.Transporter | null = null;
+let _t: Transporter | null = null;
 const smtp = () =>
   (_t ??= nodemailer.createTransport({
     host: process.env.SMTP_HOST,
